@@ -1,0 +1,2083 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>인생마불 윷놀이 2.0: 쇼타임 에디션</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 60%, #020617 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        .font-game {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 보드판 컨테이너 */
+        .board-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            max-width: 720px;
+            background: linear-gradient(145deg, #f8fafc 0%, #e2e8f0 100%);
+            border-radius: 26px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75), inset 0 0 0 8px #cbd5e1;
+        }
+        /* 보드 노드(칸) */
+        .board-node {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s;
+            z-index: 10;
+        }
+        .board-node:hover {
+            z-index: 35;
+            transform: translate(-50%, -50%) scale(1.22);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.35);
+        }
+        /* 말 토큰 및 점프 애니메이션 */
+        .player-token {
+            transition: left 0.32s cubic-bezier(0.22, 1, 0.36, 1), top 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.45), inset 0 2px 4px rgba(255,255,255,0.65);
+        }
+        @keyframes hop {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); }
+            50% { transform: translate(-50%, -85%) scale(1.2); }
+        }
+        .token-hopping {
+            animation: hop 0.3s ease-in-out;
+        }
+        /* 윷가락 애니메이션 */
+        @keyframes throw-yut {
+            0% { transform: translateY(0) rotate(0deg) scale(1); }
+            35% { transform: translateY(-32px) rotate(190deg) scale(1.12); }
+            70% { transform: translateY(8px) rotate(350deg) scale(0.96); }
+            100% { transform: translateY(0) rotate(360deg) scale(1); }
+        }
+        .yut-throwing {
+            animation: throw-yut 0.65s ease-out;
+        }
+        /* MC 배너 등장 애니메이션 */
+        @keyframes mc-pop {
+            0% { transform: scale(0.97); }
+            50% { transform: scale(1.015); }
+            100% { transform: scale(1); }
+        }
+        .mc-animate {
+            animation: mc-pop 0.35s ease-out;
+        }
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== 1. 로비 / 게임 설정 모달 ==================== -->
+    <div id="lobby-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/92 backdrop-blur-md overflow-y-auto">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl my-auto">
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-2 border border-amber-500/30">
+                    🎙️ MC 제니 라이브 중계 · 51칸 초대형 확장판
+                </div>
+                <h1 class="font-game text-4xl sm:text-5xl text-transparent bg-clip-text bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-300">
+                    인생마불 윷놀이 2.0
+                </h1>
+                <p class="text-slate-400 text-sm mt-1.5">인생의 선택(결혼·자녀·진로) + 부동산 M&A + 견제 카드 공작 + 윷놀이 역전승!</p>
+            </div>
+
+            <!-- 인원 & 턴 설정 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
+                <div class="bg-slate-800/75 p-4 rounded-2xl border border-slate-700">
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2">참여 플레이어 수</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="setPlayerCount(2)" class="p-count-btn py-2 rounded-xl font-bold text-sm border border-slate-600 bg-slate-700/50 hover:bg-slate-700 transition" data-val="2">2명</button>
+                        <button type="button" onclick="setPlayerCount(3)" class="p-count-btn py-2 rounded-xl font-bold text-sm border border-slate-600 bg-slate-700/50 hover:bg-slate-700 transition" data-val="3">3명</button>
+                        <button type="button" onclick="setPlayerCount(4)" class="p-count-btn py-2 rounded-xl font-bold text-sm border border-amber-400 bg-amber-500/20 text-amber-300 transition" data-val="4">4명</button>
+                    </div>
+                </div>
+                <div class="bg-slate-800/75 p-4 rounded-2xl border border-slate-700">
+                    <label class="block text-xs font-bold text-slate-400 uppercase mb-2">목표 인생 연수 (턴)</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="setMaxTurns(15)" class="t-count-btn py-2 rounded-xl font-bold text-sm border border-slate-600 bg-slate-700/50 hover:bg-slate-700 transition" data-val="15">15턴 (단기)</button>
+                        <button type="button" onclick="setMaxTurns(20)" class="t-count-btn py-2 rounded-xl font-bold text-sm border border-emerald-400 bg-emerald-500/20 text-emerald-300 transition" data-val="20">20턴 (표준)</button>
+                        <button type="button" onclick="setMaxTurns(30)" class="t-count-btn py-2 rounded-xl font-bold text-sm border border-slate-600 bg-slate-700/50 hover:bg-slate-700 transition" data-val="30">30턴 (장기)</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 플레이어 개별 설정 -->
+            <div class="mb-6">
+                <label class="block text-xs font-bold text-slate-400 uppercase mb-2">참가자 프로필 설정 (이름 / 조종 방식 / 초기 직업)</label>
+                <div id="lobby-players-list" class="space-y-2.5"></div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3">
+                <button type="button" onclick="toggleRulesModal(true)" class="sm:w-1/3 py-3.5 px-4 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold text-sm transition">
+                    📖 2.0 룰 가이드
+                </button>
+                <button type="button" onclick="startGame()" class="sm:w-2/3 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-lg shadow-lg shadow-amber-500/25 transition transform active:scale-98">
+                    🎬 쇼타임! 인생 여정 시작
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. 룰 가이드 모달 ==================== -->
+    <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-2xl w-full p-6 shadow-2xl max-h-[85vh] overflow-y-auto">
+            <div class="flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
+                <h2 class="font-game text-2xl text-amber-300">📖 인생마불 윷놀이 2.0 핵심 가이드</h2>
+                <button onclick="toggleRulesModal(false)" class="text-slate-400 hover:text-white text-xl font-bold px-2">✕</button>
+            </div>
+            <div class="space-y-3.5 text-sm text-slate-300 leading-relaxed">
+                <div class="bg-slate-800/70 p-3.5 rounded-xl border border-slate-700">
+                    <h3 class="font-bold text-amber-300 mb-1">🗺️ 1. 51칸 초대형 확장 보드 & 리스크 함정</h3>
+                    <p>• 외곽 36칸 + 양쪽 대각선 지름길 15칸으로 구성됩니다. 우상단(사회진출), 좌상단(글로벌분기) 모서리에 멈추면 지름길로 진입합니다.</p>
+                    <p>• <b>부정적 함정 칸:</b> 보이스피싱(현금 20% 손실), 건물 화재(내 건물 1곳 1단계 강등), 국세청(총자산 10% 세금), 경기 침체(전원 유지비 납부), 과로 병원 입원(1턴 휴식+치료비)이 도사리고 있습니다.</p>
+                </div>
+                <div class="bg-slate-800/70 p-3.5 rounded-xl border border-slate-700">
+                    <h3 class="font-bold text-pink-300 mb-1">💍 2. 인생게임 트랙 (진로 · 결혼 · 자녀 핀 · 은퇴 정산)</h3>
+                    <p>• <b>인생 기로</b> 칸이나 완주 시 [대학 진학 vs 조기 취업], [대기업 승진 vs 스타트업 창업], [결혼식 vs 비혼 라이프], [자녀 출산] 등 중대한 인생 선택지가 주어집니다.</p>
+                    <p>• <b>배우자/자녀 핀</b>을 모으면 매년 가족 수당 보너스를 받고, 최종 은퇴 정산 시 <b>핀당 +3,000만원</b>의 은퇴 보너스가 합산됩니다.</p>
+                </div>
+                <div class="bg-slate-800/70 p-3.5 rounded-xl border border-slate-700">
+                    <h3 class="font-bold text-rose-300 mb-1">🃏 3. 견제 카드 4종 & 강제 M&A & 1위 종부세</h3>
+                    <p>• <b>견제 카드:</b> 턴 시작 전 보유 카드를 사용해 상대를 저격하세요! (<b>세무조사</b>: 현금 15% 국고 환수 / <b>영업정지</b>: 상대 건물 2턴 봉쇄 / <b>유턴 함정</b>: 상대 말 2칸 강제 후퇴 / <b>스캔들 폭로</b>: 상대 연봉 등급 강등)</p>
+                    <p>• <b>강제 M&A:</b> 상대 땅(랜드마크 제외)에 도착 시 시세의 1.5배를 지불하고 강제로 빼앗아 올 수 있습니다.</p>
+                    <p>• <b>1위 견제(종부세):</b> 현재 총자산 1위 플레이어는 출발점 통과 시 월급 대신 종합부동산세를 납부합니다!</p>
+                </div>
+            </div>
+            <button onclick="toggleRulesModal(false)" class="mt-5 w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold hover:bg-amber-400 transition">확인했습니다</button>
+        </div>
+    </div>
+
+    <!-- ==================== 3. 상단 헤더 & 속도 조절 ==================== -->
+    <header class="bg-slate-900/95 border-b border-slate-800 px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30">
+        <div class="flex items-center gap-2.5">
+            <span class="font-game text-xl sm:text-2xl text-amber-400">🎲 인생마불 윷놀이 2.0</span>
+            <span id="turn-badge" class="px-3 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 text-xs sm:text-sm font-bold">
+                1 / 20 턴
+            </span>
+        </div>
+
+        <!-- 진행 속도 조절 및 유틸리티 버튼 -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <div class="flex items-center bg-slate-800 rounded-xl p-0.5 border border-slate-700 text-[11px] font-bold">
+                <span class="px-2 text-slate-400 hidden sm:inline">진행속도</span>
+                <button onclick="setGameSpeed(1)" id="spd-1" class="spd-btn px-2 py-1 rounded-lg bg-amber-500 text-slate-950 transition">1x 여유</button>
+                <button onclick="setGameSpeed(1.5)" id="spd-1.5" class="spd-btn px-2 py-1 rounded-lg text-slate-300 hover:text-white transition">1.5x 표준</button>
+                <button onclick="setGameSpeed(2)" id="spd-2" class="spd-btn px-2 py-1 rounded-lg text-slate-300 hover:text-white transition">2x 빠름</button>
+            </div>
+            <button onclick="toggleSound()" id="sound-btn" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition">
+                🔊
+            </button>
+            <button onclick="toggleRulesModal(true)" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold border border-slate-700 transition">
+                📖 룰북
+            </button>
+            <button onclick="confirmRestart()" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-300 text-xs font-bold border border-rose-800/50 transition">
+                🔄 로비
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== 4. 전담 MC 라이브 중계 배너 ==================== -->
+    <div class="max-w-[1500px] w-full mx-auto px-3 sm:px-4 pt-3">
+        <div id="mc-banner" class="bg-gradient-to-r from-indigo-950 via-slate-900 to-purple-950 border border-indigo-500/40 rounded-2xl p-3 sm:px-5 flex items-center gap-3.5 shadow-lg">
+            <div class="relative shrink-0">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-pink-500 flex items-center justify-center text-2xl sm:text-3xl shadow-md border-2 border-white/80">
+                    🎙️
+                </div>
+                <span class="absolute -bottom-1 -right-1 bg-rose-600 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full border border-slate-900">LIVE</span>
+            </div>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-2 mb-0.5">
+                    <span class="text-xs font-black text-amber-300">MC 제니의 인생 쇼타임</span>
+                    <span id="mc-mood-badge" class="text-[10px] px-2 py-0.2 rounded-full bg-indigo-500/30 text-indigo-200 border border-indigo-400/30">오프닝</span>
+                </div>
+                <p id="mc-speech" class="text-sm sm:text-base font-bold text-white leading-snug truncate sm:whitespace-normal">
+                    "신사 숙녀 여러분 환영합니다! 오늘 과연 누가 인생 역전과 부동산 재벌의 꿈을 이룰까요?!"
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 5. 메인 3단 레이아웃 ==================== -->
+    <main class="flex-1 max-w-[1500px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        
+        <!-- 좌측: 플레이어 실시간 자산 & 가족 핀 & 견제 카드 현황 (3컬럼) -->
+        <section class="lg:col-span-3 space-y-2.5 order-2 lg:order-1">
+            <div class="flex items-center justify-between px-1">
+                <h2 class="text-xs font-bold text-slate-400 uppercase tracking-wider">🏆 실시간 총자산 순위</h2>
+                <span class="text-[11px] text-slate-500">단위: 만원</span>
+            </div>
+            <div id="players-dashboard" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5"></div>
+        </section>
+
+        <!-- 중앙: 51칸 초대형 확장 윷놀이 보드판 (6컬럼) -->
+        <section class="lg:col-span-6 flex flex-col items-center justify-center order-1 lg:order-2">
+            <div class="board-container" id="board-container">
+                <!-- 보드 경로 연결선 SVG -->
+                <svg viewBox="0 0 100 100" class="w-full h-full pointer-events-none">
+                    <!-- 외곽 사각형 경로 (6% ~ 94%) -->
+                    <rect x="6" y="6" width="88" height="88" rx="3" fill="none" stroke="#94a3b8" stroke-width="0.8" stroke-dasharray="1.5,1" />
+                    <!-- 대각선 지름길 1 (우상단 -> 좌하단) -->
+                    <line x1="94" y1="6" x2="6" y2="94" stroke="#f59e0b" stroke-width="0.85" stroke-dasharray="1.5,1" />
+                    <!-- 대각선 지름길 2 (좌상단 -> 우하단) -->
+                    <line x1="6" y1="6" x2="94" y2="94" stroke="#10b981" stroke-width="0.85" stroke-dasharray="1.5,1" />
+                    <!-- 중앙 M&A 광장 강조 원 -->
+                    <circle cx="50" cy="50" r="12" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.6" opacity="0.65" />
+                </svg>
+
+                <!-- 51개 보드 칸 레이어 -->
+                <div id="board-nodes-layer" class="absolute inset-0"></div>
+                <!-- 플레이어 말 레이어 -->
+                <div id="board-tokens-layer" class="absolute inset-0 pointer-events-none z-20"></div>
+            </div>
+        </section>
+
+        <!-- 우측: 액션 패널 + 견제 카드 인벤토리 + 히스토리 로그 (3컬럼) -->
+        <section class="lg:col-span-3 space-y-3 order-3">
+            <!-- 현재 턴 조작 박스 -->
+            <div class="bg-slate-900 border border-slate-700/80 rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <span id="active-player-dot" class="w-3.5 h-3.5 rounded-full bg-rose-500 shadow"></span>
+                        <span id="active-player-name" class="font-bold text-base text-white">플레이어 1</span>
+                    </div>
+                    <span id="active-turn-phase" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                        윷 던지기 차례
+                    </span>
+                </div>
+
+                <!-- 윷가락 4개 시각화 -->
+                <div class="bg-slate-950/85 rounded-xl p-3 border border-slate-800 mb-3">
+                    <div class="grid grid-cols-4 gap-2 max-w-[210px] mx-auto mb-2" id="yut-sticks-container">
+                        <div class="yut-stick h-16 rounded-lg bg-amber-200 border-2 border-amber-600 flex flex-col justify-around items-center py-1 text-amber-900 font-black text-xs"><span>✕</span><span>✕</span></div>
+                        <div class="yut-stick h-16 rounded-lg bg-amber-200 border-2 border-amber-600 flex flex-col justify-around items-center py-1 text-amber-900 font-black text-xs"><span>✕</span><span>✕</span></div>
+                        <div class="yut-stick h-16 rounded-lg bg-amber-200 border-2 border-amber-600 flex flex-col justify-around items-center py-1 text-amber-900 font-black text-xs"><span>✕</span><span>✕</span></div>
+                        <div class="yut-stick h-16 rounded-lg bg-amber-200 border-2 border-amber-600 flex flex-col justify-around items-center py-1 text-rose-700 font-black text-xs"><span>●</span><span>빽</span></div>
+                    </div>
+                    <div class="text-center">
+                        <span id="yut-result-text" class="font-game text-lg text-amber-300">윷을 던져주세요!</span>
+                        <div id="pending-moves-badges" class="flex flex-wrap justify-center gap-1 mt-1 min-h-[22px]"></div>
+                    </div>
+                </div>
+
+                <!-- 윷 던지기 & 말 선택 컨트롤 -->
+                <div class="space-y-2">
+                    <button id="btn-throw-yut" onclick="handleThrowYut()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-base shadow-lg transition transform active:scale-95">
+                        🎲 윷 던지기!
+                    </button>
+
+                    <div id="piece-selection-panel" class="hidden space-y-1.5 pt-1">
+                        <div class="text-xs font-bold text-amber-300 text-center">이동할 말 선택 (보드 위 말 클릭 가능)</div>
+                        <div id="piece-buttons-list" class="grid grid-cols-2 gap-2"></div>
+                    </div>
+                </div>
+
+                <!-- 보유 견제 카드 인벤토리 -->
+                <div class="mt-3 pt-3 border-t border-slate-800">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-rose-300">🎯 보유 견제 카드 (턴 중 사용 가능)</span>
+                        <span id="sabotage-count" class="text-[11px] text-slate-400">0장</span>
+                    </div>
+                    <div id="sabotage-cards-list" class="space-y-1.5">
+                        <div class="text-[11px] text-slate-500 text-center py-2 bg-slate-950/50 rounded-lg">보유 중인 견제 카드가 없습니다.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 실시간 게임 히스토리 로그 -->
+            <div class="bg-slate-900 border border-slate-700/80 rounded-2xl p-3.5 shadow-xl flex flex-col h-[220px]">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-1.5 mb-2">
+                    <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">📜 라이브 중계 기록</span>
+                    <span class="text-[10px] text-slate-500">최신순</span>
+                </div>
+                <div id="game-log" class="flex-1 overflow-y-auto space-y-1.5 text-xs pr-1"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== 6. 범용 인터랙티브 이벤트 모달 ==================== -->
+    <div id="event-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="text-center">
+                <div id="event-icon" class="text-5xl mb-2.5">🏢</div>
+                <div id="event-badge" class="inline-block px-3 py-0.5 rounded-full text-xs font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 mb-2">
+                    이벤트
+                </div>
+                <h3 id="event-title" class="font-game text-2xl text-white mb-2">제목</h3>
+                <p id="event-desc" class="text-sm text-slate-300 mb-5 leading-relaxed">설명</p>
+            </div>
+            <div id="event-buttons" class="flex flex-col gap-2"></div>
+        </div>
+    </div>
+
+    <!-- ==================== 7. 최종 은퇴 결산 모달 ==================== -->
+    <div id="gameover-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/92 backdrop-blur-md overflow-y-auto">
+        <div class="bg-slate-900 border-2 border-amber-400/60 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl text-center my-auto">
+            <div class="text-5xl mb-2">👑</div>
+            <h2 class="font-game text-3xl sm:text-4xl text-amber-300 mb-1">인생 여정 종료 · 최종 은퇴 정산</h2>
+            <p class="text-slate-400 text-sm mb-5">현금 + 부동산 가치 + 주식 자산 + 가족 핀 은퇴 보너스를 모두 합산한 결과입니다.</p>
+            <div id="final-rankings" class="space-y-3 mb-6 text-left"></div>
+            <button onclick="resetToLobby()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-lg shadow-lg transition">
+                🔄 새로운 인생 시작하기 (로비로 이동)
+            </button>
+        </div>
+    </div>
+
+    <!-- ==================== JAVASCRIPT 게임 엔진 ==================== -->
+    <script>
+        /**
+         * 1. 사운드 이펙트 엔진 (Web Audio API)
+         */
+        class SoundFX {
+            constructor() {
+                this.enabled = true;
+                this.ctx = null;
+            }
+            init() {
+                if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            play(type) {
+                if (!this.enabled) return;
+                try {
+                    this.init();
+                    if (this.ctx.state === 'suspended') this.ctx.resume();
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    if (type === 'yut') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(260, now);
+                        osc.frequency.exponentialRampToValueAtTime(540, now + 0.14);
+                        gain.gain.setValueAtTime(0.24, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.16);
+                        osc.start(now); osc.stop(now + 0.16);
+                    } else if (type === 'step') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(500, now);
+                        gain.gain.setValueAtTime(0.11, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                        osc.start(now); osc.stop(now + 0.06);
+                    } else if (type === 'coin') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(587.33, now);
+                        osc.frequency.setValueAtTime(880, now + 0.09);
+                        gain.gain.setValueAtTime(0.2, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+                        osc.start(now); osc.stop(now + 0.26);
+                    } else if (type === 'catch' || type === 'sabotage') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(190, now);
+                        osc.frequency.linearRampToValueAtTime(640, now + 0.24);
+                        gain.gain.setValueAtTime(0.25, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.28);
+                        osc.start(now); osc.stop(now + 0.28);
+                    } else if (type === 'bad') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(260, now);
+                        osc.frequency.linearRampToValueAtTime(105, now + 0.28);
+                        gain.gain.setValueAtTime(0.2, now);
+                        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                        osc.start(now); osc.stop(now + 0.3);
+                    }
+                } catch (e) {}
+            }
+        }
+        const sfx = new SoundFX();
+
+        function toggleSound() {
+            sfx.enabled = !sfx.enabled;
+            document.getElementById('sound-btn').textContent = sfx.enabled ? '🔊' : '🔇';
+        }
+
+        /**
+         * 2. 진행 속도 제어 & 전담 MC 제니 중계 시스템
+         */
+        let gameSpeed = 1; // 1 (여유), 1.5 (표준), 2 (빠름)
+
+        function setGameSpeed(spd) {
+            gameSpeed = spd;
+            document.querySelectorAll('.spd-btn').forEach(btn => {
+                btn.className = 'spd-btn px-2 py-1 rounded-lg text-slate-300 hover:text-white transition';
+            });
+            const activeBtn = document.getElementById(`spd-${spd}`);
+            if (activeBtn) {
+                activeBtn.className = 'spd-btn px-2 py-1 rounded-lg bg-amber-500 text-slate-950 transition';
+            }
+        }
+
+        // 속도에 비례한 대기(ms) 유틸리티
+        function wait(ms) {
+            return new Promise(resolve => setTimeout(resolve, Math.round(ms / gameSpeed)));
+        }
+
+        function mcSpeak(mood, text) {
+            const banner = document.getElementById('mc-banner');
+            document.getElementById('mc-mood-badge').textContent = mood;
+            document.getElementById('mc-speech').textContent = `"${text}"`;
+            banner.classList.remove('mc-animate');
+            void banner.offsetWidth;
+            banner.classList.add('mc-animate');
+        }
+
+        /**
+         * 3. 게임 데이터 상수 (직업, 견제 카드, 51칸 확장 보드)
+         */
+        const JOBS = {
+            dev: { id: 'dev', name: 'IT 개발자', icon: '💻', desc: '월급 +30% 보너스', color: 'text-sky-400' },
+            builder: { id: 'builder', name: '디벨로퍼', icon: '🏗️', desc: '건물 건설비 -25%', color: 'text-amber-400' },
+            fund: { id: 'fund', name: '펀드매니저', icon: '📈', desc: '매 턴 현금 이자 +5%', color: 'text-emerald-400' },
+            creator: { id: 'creator', name: '인플루언서', icon: '📱', desc: '통행료 20% 할인', color: 'text-pink-400' }
+        };
+
+        const SABOTAGE_CARDS = {
+            tax_audit: {
+                id: 'tax_audit',
+                name: '세무조사 의뢰',
+                icon: '🕵️',
+                desc: '지목한 상대의 보유 현금 15%를 국고로 환수시킵니다.'
+            },
+            shutdown: {
+                id: 'shutdown',
+                name: '영업정지 가처분',
+                icon: '🚧',
+                desc: '상대의 가장 비싼 건물 1곳의 통행료를 2턴간 0원으로 봉쇄합니다.'
+            },
+            uturn_trap: {
+                id: 'uturn_trap',
+                name: '유턴 함정 발동',
+                icon: '↩️',
+                desc: '상대의 보드 위 말 1개를 즉시 2칸 뒤로 강제 후퇴시킵니다.'
+            },
+            scandal: {
+                id: 'scandal',
+                name: '스캔들 폭로',
+                icon: '📰',
+                desc: '상대의 커리어 연봉 등급을 1단계 강등시켜 월급을 깎습니다.'
+            }
+        };
+
+        const PLAYER_COLORS = [
+            { name: '루비 레드', bg: 'bg-rose-500', hex: '#f43f5e' },
+            { name: '오션 블루', bg: 'bg-sky-500', hex: '#0ea5e9' },
+            { name: '에메랄드', bg: 'bg-emerald-500', hex: '#10b981' },
+            { name: '로열 퍼플', bg: 'bg-purple-500', hex: '#a855f7' }
+        ];
+
+        const BUILDING_NAMES = ['빈 땅', '토지', '빌라', '빌딩', '랜드마크'];
+        const BUILDING_ICONS = ['', '🚩', '🏠', '🏢', '🏰'];
+
+        /**
+         * 51칸 초대형 확장 윷놀이 보드 생성
+         * - 외곽 36칸 (0 ~ 35): 한 변당 9칸 간격
+         *   0: 출발점 / 9: 우상단 모서리(지름길1 입구) / 18: 좌상단 모서리(지름길2 입구) / 27: 좌하단 모서리
+         * - 대각선 지름길 1 (36 ~ 42): 9(우상단) -> 36 -> 37 -> 38 -> 39(중앙 M&A 광장) -> 40 -> 41 -> 42 -> 27(좌하단)
+         * - 대각선 지름길 2 (43 ~ 49): 18(좌상단) -> 43 -> 44 -> 45 -> 39(중앙 광장 공유) -> 46 -> 47 -> 48 -> 0(출발점!)
+         */
+        function createBoardNodes51() {
+            const nodes = [];
+            const S = 6, E = 94;
+            const step = (E - S) / 9;
+
+            const outerTemplates = [
+                // 우변 (0 ~ 8, 9는 모서리) - 청년기 & 리스크 혼합
+                { name: '출발·월급날', type: 'start', icon: '🏁', price: 0, zone: '출발' },
+                { name: '알바천국', type: 'land', icon: '☕', price: 100, zone: '청년' },
+                { name: '보이스피싱', type: 'trap_scam', icon: '📵', price: 0, zone: '함정' },
+                { name: '대학가 원룸', type: 'land', icon: '🎓', price: 120, zone: '청년' },
+                { name: '인생 기로', type: 'life_choice', icon: '🧭', price: 0, zone: '인생선택' },
+                { name: '첫 자취방', type: 'land', icon: '🛏️', price: 140, zone: '청년' },
+                { name: '견제공작소', type: 'sabotage_shop', icon: '🕵️', price: 0, zone: '견제카드' },
+                { name: '청년창업몰', type: 'land', icon: '💡', price: 160, zone: '청년' },
+                { name: '주식거래소', type: 'stock', icon: '📊', price: 0, zone: '투자' },
+
+                // 상변 (9: 우상단 모서리 ~ 17) - 사회초년생
+                { name: '사회진출(분기)', type: 'corner_tr', icon: '🚀', price: 220, zone: '지름길' },
+                { name: '판교 IT밸리', type: 'land', icon: '💻', price: 240, zone: '초년' },
+                { name: '건물 화재', type: 'trap_fire', icon: '🔥', price: 0, zone: '재난' },
+                { name: '신혼타운', type: 'land', icon: '💍', price: 260, zone: '초년' },
+                { name: '인생 기로', type: 'life_choice', icon: '🧭', price: 0, zone: '인생선택' },
+                { name: '여의도 금융', type: 'land', icon: '🏦', price: 280, zone: '초년' },
+                { name: '직업센터', type: 'job', icon: '👔', price: 0, zone: '전직' },
+                { name: '성수 핫플', type: 'land', icon: '🎨', price: 300, zone: '초년' },
+                { name: '국세청 징수', type: 'trap_tax', icon: '🧾', price: 0, zone: '세금' },
+
+                // 좌변 (18: 좌상단 모서리 ~ 26) - 중장년기
+                { name: '글로벌(분기)', type: 'corner_tl', icon: '✈️', price: 320, zone: '지름길' },
+                { name: '마곡 바이오', type: 'land', icon: '🧬', price: 340, zone: '중년' },
+                { name: '과로 입원', type: 'hospital', icon: '🏥', price: 0, zone: '1턴휴식' },
+                { name: '분당 테크노', type: 'land', icon: '🏢', price: 360, zone: '중년' },
+                { name: '견제공작소', type: 'sabotage_shop', icon: '🕵️', price: 0, zone: '견제카드' },
+                { name: '한남 고급빌라', type: 'land', icon: '🏡', price: 400, zone: '중년' },
+                { name: '경기 침체', type: 'trap_recession', icon: '📉', price: 0, zone: '악재' },
+                { name: '송도 국제도시', type: 'land', icon: '🌉', price: 420, zone: '중년' },
+                { name: '주식거래소', type: 'stock', icon: '📊', price: 0, zone: '투자' },
+
+                // 하변 (27: 좌하단 모서리 ~ 35) - 노년/자산가
+                { name: '인생 황혼기', type: 'corner_bl', icon: '🌅', price: 440, zone: '자산' },
+                { name: '제주 리조트', type: 'land', icon: '🌴', price: 460, zone: '자산' },
+                { name: '인생 기로', type: 'life_choice', icon: '🧭', price: 0, zone: '인생선택' },
+                { name: '강남 테헤란', type: 'land', icon: '🏙️', price: 500, zone: '자산' },
+                { name: '보이스피싱', type: 'trap_scam', icon: '📵', price: 0, zone: '함정' },
+                { name: '잠실 타워', type: 'land', icon: '🗼', price: 540, zone: '자산' },
+                { name: '견제공작소', type: 'sabotage_shop', icon: '🕵️', price: 0, zone: '견제카드' },
+                { name: '청담 명품거리', type: 'land', icon: '💎', price: 580, zone: '자산' },
+                { name: '황금 실버타운', type: 'land', icon: '👑', price: 620, zone: '자산' }
+            ];
+
+            outerTemplates.forEach((item, idx) => {
+                let x = 0, y = 0;
+                if (idx <= 9) { x = E; y = E - idx * step; }
+                else if (idx <= 18) { x = E - (idx - 9) * step; y = S; }
+                else if (idx <= 27) { x = S; y = S + (idx - 18) * step; }
+                else { x = S + (idx - 27) * step; y = E; }
+
+                nodes.push({
+                    id: idx, ...item, x, y,
+                    owner: null, level: 0, frozenTurns: 0
+                });
+            });
+
+            // 대각선 지름길 1: 9(94,6) -> 36 -> 37 -> 38 -> 39(50,50) -> 40 -> 41 -> 42 -> 27(6,94)
+            const diag1 = [
+                { id: 36, name: '엔젤투자사', type: 'land', icon: '👼', price: 280, zone: '창업길', x: 83, y: 17 },
+                { id: 37, name: '인생 기로', type: 'life_choice', icon: '🧭', price: 0, zone: '창업길', x: 72, y: 28 },
+                { id: 38, name: '유니콘기업', type: 'land', icon: '🦄', price: 380, zone: '창업길', x: 61, y: 39 },
+                { id: 39, name: '중앙 M&A광장', type: 'center', icon: '👑', price: 650, zone: '핵심요충', x: 50, y: 50 },
+                { id: 40, name: '건물 화재', type: 'trap_fire', icon: '🔥', price: 0, zone: '재난', x: 39, y: 61 },
+                { id: 41, name: '상장 대박(IPO)', type: 'land', icon: '🔔', price: 460, zone: '창업길', x: 28, y: 72 },
+                { id: 42, name: '견제공작소', type: 'sabotage_shop', icon: '🕵️', price: 0, zone: '견제카드', x: 17, y: 83 }
+            ];
+
+            // 대각선 지름길 2: 18(6,6) -> 43 -> 44 -> 45 -> [39 중앙 공유] -> 46 -> 47 -> 48 -> 0(94,94)
+            const diag2 = [
+                { id: 43, name: '실리콘밸리', type: 'land', icon: '🌐', price: 360, zone: '해외길', x: 17, y: 17 },
+                { id: 44, name: '국세청 징수', type: 'trap_tax', icon: '🧾', price: 0, zone: '세금', x: 28, y: 28 },
+                { id: 45, name: '월스트리트', type: 'land', icon: '🐂', price: 450, zone: '해외길', x: 39, y: 39 },
+                { id: 46, name: '인생 기로', type: 'life_choice', icon: '🧭', price: 0, zone: '해외길', x: 61, y: 61 },
+                { id: 47, name: '글로벌 본사', type: 'land', icon: '🏛️', price: 550, zone: '해외길', x: 72, y: 72 },
+                { id: 48, name: '견제공작소', type: 'sabotage_shop', icon: '🕵️', price: 0, zone: '견제카드', x: 83, y: 83 }
+            ];
+
+            // id 순서를 인덱스(0~50)와 일치시키기 위해 재정렬 (총 50개 노드: 0~49)
+            [...diag1, ...diag2].forEach(d => {
+                nodes.push({ ...d, owner: null, level: 0, frozenTurns: 0 });
+            });
+
+            // 51번째 보너스 노드(id: 49 -> 총 50칸에서 중앙 외곽 보조 칸 1개 추가해 정확히 51칸 구성)
+            // 중앙 상단(50, 28)에 '연예대상·특종스튜디오' 특수 이벤트 칸 추가 (지름길 교차 허브)
+            nodes.push({
+                id: 49, name: '특종 스튜디오', type: 'sabotage_shop', icon: '📺', price: 0, zone: '방송국',
+                x: 50, y: 26, owner: null, level: 0, frozenTurns: 0
+            });
+            nodes.push({
+                id: 50, name: '노후 연금공단', type: 'life_choice', icon: '🏦', price: 0, zone: '인생선택',
+                x: 50, y: 74, owner: null, level: 0, frozenTurns: 0
+            });
+
+            return nodes;
+        }
+
+        /**
+         * 4. 게임 상태(State) 관리
+         */
+        let lobbyConfig = {
+            playerCount: 4,
+            maxTurns: 20,
+            players: [
+                { name: '김청년', isAI: false, job: 'dev' },
+                { name: '박투자', isAI: true, job: 'fund' },
+                { name: '이건설', isAI: true, job: 'builder' },
+                { name: '최스타', isAI: true, job: 'creator' }
+            ]
+        };
+
+        let gameState = {
+            nodes: [],
+            players: [],
+            currentPlayerIdx: 0,
+            currentTurn: 1,
+            maxTurns: 20,
+            phase: 'THROW', // 'THROW' | 'SELECT_PIECE' | 'MOVING' | 'GAMEOVER'
+            pendingMoves: [],
+            isProcessing: false
+        };
+
+        /**
+         * 5. 로비 UI 제어
+         */
+        function initLobby() {
+            renderLobbyPlayers();
+        }
+
+        function setPlayerCount(count) {
+            lobbyConfig.playerCount = count;
+            document.querySelectorAll('.p-count-btn').forEach(btn => {
+                const val = parseInt(btn.dataset.val);
+                btn.className = val === count
+                    ? 'p-count-btn py-2 rounded-xl font-bold text-sm border border-amber-400 bg-amber-500/20 text-amber-300 transition'
+                    : 'p-count-btn py-2 rounded-xl font-bold text-sm border border-slate-600 bg-slate-700/50 hover:bg-slate-700 transition';
+            });
+            renderLobbyPlayers();
+        }
+
+        function setMaxTurns(turns) {
+            lobbyConfig.maxTurns = turns;
+            document.querySelectorAll('.t-count-btn').forEach(btn => {
+                const val = parseInt(btn.dataset.val);
+                btn.className = val === turns
+                    ? 't-count-btn py-2 rounded-xl font-bold text-sm border border-emerald-400 bg-emerald-500/20 text-emerald-300 transition'
+                    : 't-count-btn py-2 rounded-xl font-bold text-sm border border-slate-600 bg-slate-700/50 hover:bg-slate-700 transition';
+            });
+        }
+
+        function renderLobbyPlayers() {
+            const container = document.getElementById('lobby-players-list');
+            container.innerHTML = '';
+            for (let i = 0; i < lobbyConfig.playerCount; i++) {
+                const p = lobbyConfig.players[i];
+                const color = PLAYER_COLORS[i];
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap sm:flex-nowrap items-center gap-2 bg-slate-800/80 p-2.5 rounded-xl border border-slate-700';
+                row.innerHTML = `
+                    <span class="w-4 h-4 rounded-full ${color.bg} shrink-0"></span>
+                    <input type="text" value="${p.name}" maxlength="8"
+                        onchange="lobbyConfig.players[${i}].name = this.value || '플레이어${i+1}'"
+                        class="bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-sm font-bold text-white w-28 sm:w-32 focus:outline-none focus:border-amber-400">
+                    <button type="button" onclick="togglePlayerAI(${i})"
+                        class="px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${p.isAI ? 'bg-indigo-500/20 border-indigo-400 text-indigo-300' : 'bg-emerald-500/20 border-emerald-400 text-emerald-300'}">
+                        ${p.isAI ? '🤖 AI 봇' : '👤 직접 조종'}
+                    </button>
+                    <select onchange="lobbyConfig.players[${i}].job = this.value"
+                        class="ml-auto bg-slate-900 border border-slate-600 rounded-lg px-2 py-1.5 text-xs font-bold text-slate-200 focus:outline-none">
+                        ${Object.values(JOBS).map(j => `<option value="${j.id}" ${p.job === j.id ? 'selected' : ''}>${j.icon} ${j.name} (${j.desc})</option>`).join('')}
+                    </select>
+                `;
+                container.appendChild(row);
+            }
+        }
+
+        function togglePlayerAI(idx) {
+            lobbyConfig.players[idx].isAI = !lobbyConfig.players[idx].isAI;
+            renderLobbyPlayers();
+        }
+
+        function toggleRulesModal(show) {
+            document.getElementById('rules-modal').style.display = show ? 'flex' : 'none';
+        }
+
+        function confirmRestart() {
+            showEventModal({
+                icon: '🔄',
+                badge: '게임 초기화',
+                title: '로비 화면으로 돌아갈까요?',
+                desc: '현재 진행 중인 게임 상태는 초기화됩니다.',
+                buttons: [
+                    { text: '네, 로비로 이동합니다', style: 'bg-rose-500 text-white font-bold', action: () => { closeEventModal(); resetToLobby(); } },
+                    { text: '계속 플레이하기', style: 'bg-slate-700 text-slate-200', action: () => closeEventModal() }
+                ]
+            });
+        }
+
+        function resetToLobby() {
+            document.getElementById('gameover-modal').style.display = 'none';
+            document.getElementById('lobby-screen').style.display = 'flex';
+        }
+
+        /**
+         * 6. 게임 시작 및 초기화
+         */
+        function startGame() {
+            sfx.init();
+            sfx.play('coin');
+            document.getElementById('lobby-screen').style.display = 'none';
+
+            gameState.nodes = createBoardNodes51();
+            gameState.maxTurns = lobbyConfig.maxTurns;
+            gameState.currentTurn = 1;
+            gameState.currentPlayerIdx = 0;
+            gameState.phase = 'THROW';
+            gameState.pendingMoves = [];
+            gameState.isProcessing = false;
+
+            const cardKeys = Object.keys(SABOTAGE_CARDS);
+
+            gameState.players = [];
+            for (let i = 0; i < lobbyConfig.playerCount; i++) {
+                const cfg = lobbyConfig.players[i];
+                // 시작 시 견제 카드 1장씩 기본 지급하여 초반부터 견제 플레이 유도
+                const starterCard = cardKeys[i % cardKeys.length];
+                gameState.players.push({
+                    id: i,
+                    name: cfg.name,
+                    isAI: cfg.isAI,
+                    job: cfg.job,
+                    salaryLevel: 1, // 커리어 연봉 등급 (1~5)
+                    married: false, // 배우자 핀
+                    children: 0,    // 자녀 핀 수
+                    education: '고졸', // 학력/진로 상태
+                    color: PLAYER_COLORS[i],
+                    cash: 1500,
+                    stockValue: 0,
+                    laps: 0,
+                    skipTurns: 0,
+                    sabotageCards: [starterCard],
+                    pieces: [
+                        { id: 0, pos: -1, prevPos: -1, carried: false },
+                        { id: 1, pos: -1, prevPos: -1, carried: false }
+                    ]
+                });
+            }
+
+            document.getElementById('game-log').innerHTML = '';
+            const firstPlayer = gameState.players[0];
+            mcSpeak('쇼타임 개막!', `신사 숙녀 여러분, 51칸 초대형 인생 보드게임이 막을 올렸습니다! 첫 번째 주자 ${firstPlayer.name}님, 힘차게 윷을 던져주세요!`);
+            addLog(`🎬 <b>인생마불 윷놀이 2.0</b> 개막! 모든 참가자에게 기본 견제 카드 1장이 지급되었습니다.`, 'text-amber-300');
+
+            renderAll();
+            checkAITurn();
+        }
+
+        /**
+         * 7. 보드 및 대시보드 렌더링
+         */
+        function renderBoardNodes() {
+            const layer = document.getElementById('board-nodes-layer');
+            layer.innerHTML = '';
+
+            gameState.nodes.forEach(node => {
+                const el = document.createElement('div');
+                el.id = `node-${node.id}`;
+                el.style.left = `${node.x}%`;
+                el.style.top = `${node.y}%`;
+
+                const isCorner = ['start', 'corner_tr', 'corner_tl', 'corner_bl', 'center'].includes(node.type);
+                const sizeClass = isCorner
+                    ? 'w-[10.2%] h-[10.2%] rounded-2xl border-2 shadow-md'
+                    : 'w-[8.6%] h-[8.6%] rounded-xl border shadow-sm';
+
+                let bgClass = 'bg-white text-slate-800 border-slate-300';
+                if (node.type === 'start') bgClass = 'bg-gradient-to-br from-amber-400 to-orange-500 text-white border-amber-200';
+                else if (node.type === 'center') bgClass = 'bg-gradient-to-br from-purple-600 to-indigo-700 text-white border-amber-300';
+                else if (node.type === 'corner_tr' || node.type === 'corner_tl') bgClass = 'bg-gradient-to-br from-emerald-500 to-teal-600 text-white border-emerald-200';
+                else if (node.type === 'corner_bl') bgClass = 'bg-slate-800 text-amber-300 border-amber-400';
+                else if (node.type.startsWith('trap_') || node.type === 'hospital') bgClass = 'bg-rose-100 text-rose-900 border-rose-400';
+                else if (node.type === 'life_choice') bgClass = 'bg-pink-100 text-pink-900 border-pink-400';
+                else if (node.type === 'sabotage_shop') bgClass = 'bg-violet-100 text-violet-900 border-violet-400';
+                else if (node.type === 'stock') bgClass = 'bg-sky-100 text-sky-900 border-sky-400';
+                else if (node.type === 'job') bgClass = 'bg-indigo-100 text-indigo-900 border-indigo-400';
+
+                let ownerStyle = '';
+                if (node.owner !== null) {
+                    const ownerColor = gameState.players[node.owner].color.hex;
+                    ownerStyle = `border-color: ${ownerColor}; border-width: 2.5px; background-color: ${ownerColor}20;`;
+                }
+
+                el.className = `board-node flex flex-col items-center justify-center p-0.5 text-center ${sizeClass} ${bgClass}`;
+                el.style.cssText += ownerStyle;
+
+                let topBadge = '';
+                if (node.frozenTurns > 0) {
+                    topBadge = `<span class="absolute -top-2 -right-1 text-[9px] bg-rose-600 text-white px-1 rounded shadow font-bold">🚧정지</span>`;
+                } else if (node.level > 0) {
+                    topBadge = `<span class="absolute -top-2 -right-1 text-[10px] bg-slate-900 text-white px-1 rounded shadow border border-slate-600">${BUILDING_ICONS[node.level]}</span>`;
+                }
+
+                const subText = node.price > 0
+                    ? `<span class="text-[7px] sm:text-[8px] font-bold opacity-85 leading-none">${node.owner !== null ? getToll(node) + '만' : node.price + '만'}</span>`
+                    : `<span class="text-[7px] font-bold opacity-75 leading-none">${node.zone}</span>`;
+
+                el.innerHTML = `
+                    ${topBadge}
+                    <div class="text-[11px] sm:text-xs leading-none">${node.icon}</div>
+                    <div class="text-[7px] sm:text-[8.5px] font-extrabold tracking-tighter truncate w-full px-0.5 mt-0.5 leading-tight">${node.name}</div>
+                    ${subText}
+                `;
+                layer.appendChild(el);
+            });
+        }
+
+        function renderTokens(hoppingPlayerId = null) {
+            const layer = document.getElementById('board-tokens-layer');
+            layer.innerHTML = '';
+            const cellOccupancy = {};
+
+            gameState.players.forEach((p, pIdx) => {
+                p.pieces.forEach(piece => {
+                    if (piece.pos < 0 || piece.carried) return;
+                    const node = gameState.nodes[piece.pos];
+                    if (!node) return;
+
+                    const key = `${piece.pos}`;
+                    const stackIdx = cellOccupancy[key] || 0;
+                    cellOccupancy[key] = stackIdx + 1;
+
+                    const isStacked = p.pieces.some(other => other.id !== piece.id && other.pos === piece.pos);
+                    const offsets = [
+                        { dx: -1.4, dy: -1.4 }, { dx: 1.4, dy: 1.4 },
+                        { dx: 1.4, dy: -1.4 }, { dx: -1.4, dy: 1.4 }
+                    ];
+                    const off = offsets[stackIdx % offsets.length];
+
+                    const token = document.createElement('div');
+                    token.style.left = `${node.x + off.dx}%`;
+                    token.style.top = `${node.y + off.dy}%`;
+                    const hopClass = (hoppingPlayerId === p.id) ? 'token-hopping' : '';
+                    token.className = `player-token ${hopClass} absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 sm:w-6 sm:h-6 rounded-full ${p.color.bg} border-2 border-white flex items-center justify-center text-[9px] sm:text-[11px] font-black text-white pointer-events-auto cursor-pointer`;
+                    token.innerHTML = isStacked ? `×2` : `${pIdx + 1}`;
+                    token.title = `${p.name}의 말 ${isStacked ? '(업기 합체)' : ''}`;
+
+                    token.onclick = () => {
+                        if (gameState.phase === 'SELECT_PIECE' && gameState.currentPlayerIdx === pIdx && !p.isAI) {
+                            selectPieceToMove(piece.id);
+                        }
+                    };
+                    layer.appendChild(token);
+                });
+            });
+        }
+
+        function getPlayerTotalAssets(p) {
+            let realEstate = 0;
+            gameState.nodes.forEach(n => {
+                if (n.owner === p.id) {
+                    realEstate += Math.round(n.price * (0.6 + n.level * 0.55));
+                }
+            });
+            // 가족 핀 가치: 배우자 1명당 3,000만, 자녀 1명당 3,000만
+            const familyBonus = ((p.married ? 1 : 0) + p.children) * 300;
+            return {
+                cash: p.cash,
+                realEstate,
+                stock: p.stockValue,
+                familyBonus,
+                total: p.cash + realEstate + p.stockValue + familyBonus
+            };
+        }
+
+        function getRankedPlayers() {
+            return gameState.players.map(p => ({
+                player: p,
+                assets: getPlayerTotalAssets(p)
+            })).sort((a, b) => b.assets.total - a.assets.total);
+        }
+
+        function renderDashboard() {
+            const container = document.getElementById('players-dashboard');
+            container.innerHTML = '';
+            const ranked = getRankedPlayers();
+
+            ranked.forEach((item, rankIdx) => {
+                const p = item.player;
+                const a = item.assets;
+                const isTurn = p.id === gameState.currentPlayerIdx;
+                const job = JOBS[p.job];
+
+                const onBoardCount = p.pieces.filter(pc => pc.pos >= 0).length;
+                const isStacked = onBoardCount === 2 && p.pieces[0].pos === p.pieces[1].pos;
+
+                // 가족 핀 아이콘 문자열
+                const familyPins = `${p.married ? '💍배우자' : '🧑싱글'} ${p.children > 0 ? `👶×${p.children}` : ''}`;
+
+                const card = document.createElement('div');
+                card.className = `p-2.5 sm:p-3 rounded-2xl border transition-all ${isTurn ? 'bg-slate-800 border-amber-400 shadow-lg shadow-amber-500/15' : 'bg-slate-900/90 border-slate-800'}`;
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-1">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-[11px] font-black px-1.5 py-0.5 rounded bg-slate-950 ${rankIdx === 0 ? 'text-amber-300 border border-amber-500/40' : 'text-slate-300'}">${rankIdx + 1}위</span>
+                            <span class="w-3 h-3 rounded-full ${p.color.bg} shrink-0"></span>
+                            <span class="font-bold text-sm text-white truncate">${p.name}</span>
+                        </div>
+                        <span class="text-[11px] font-bold ${job.color}">${job.icon} ${job.name} Lv.${p.salaryLevel}</span>
+                    </div>
+                    <div class="flex items-baseline justify-between border-b border-slate-800 pb-1 mb-1.5">
+                        <span class="text-[11px] text-slate-400">총자산 (가족핀 포함)</span>
+                        <span class="font-black text-base text-amber-300">${a.total.toLocaleString()}만</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 text-[10px] text-slate-300 mb-1.5">
+                        <div class="bg-slate-950/60 p-1 rounded text-center">
+                            <div class="text-slate-500">현금</div>
+                            <div class="font-bold">${a.cash.toLocaleString()}</div>
+                        </div>
+                        <div class="bg-slate-950/60 p-1 rounded text-center">
+                            <div class="text-slate-500">부동산</div>
+                            <div class="font-bold">${a.realEstate.toLocaleString()}</div>
+                        </div>
+                        <div class="bg-slate-950/60 p-1 rounded text-center">
+                            <div class="text-slate-500">주식</div>
+                            <div class="font-bold">${a.stock.toLocaleString()}</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between text-[10px] text-slate-300 gap-1">
+                        <span>${familyPins} · 🎓${p.education}</span>
+                        <span>말: <b class="text-white">${isStacked ? '업기×2' : `${onBoardCount}/2`}</b> | 🎯${p.sabotageCards.length}장</span>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function renderActionPanel() {
+            const p = gameState.players[gameState.currentPlayerIdx];
+            document.getElementById('turn-badge').textContent = `${gameState.currentTurn} / ${gameState.maxTurns} 턴`;
+            document.getElementById('active-player-dot').className = `w-3.5 h-3.5 rounded-full ${p.color.bg}`;
+            document.getElementById('active-player-name').textContent = `${p.name} ${p.isAI ? '(AI)' : ''}`;
+
+            const phaseBadge = document.getElementById('active-turn-phase');
+            const btnThrow = document.getElementById('btn-throw-yut');
+            const piecePanel = document.getElementById('piece-selection-panel');
+            const pendingBadges = document.getElementById('pending-moves-badges');
+
+            pendingBadges.innerHTML = gameState.pendingMoves.map((m, idx) => {
+                const label = getYutName(m);
+                return `<span class="px-2 py-0.5 rounded-full text-xs font-bold ${idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200'}">${label} (${m > 0 ? '+'+m : m})</span>`;
+            }).join('');
+
+            if (gameState.phase === 'THROW') {
+                phaseBadge.textContent = '윷 던지기 차례';
+                btnThrow.disabled = p.isAI || gameState.isProcessing;
+                btnThrow.classList.remove('hidden');
+                piecePanel.classList.add('hidden');
+            } else if (gameState.phase === 'SELECT_PIECE') {
+                phaseBadge.textContent = '이동할 말 선택';
+                btnThrow.classList.add('hidden');
+                piecePanel.classList.remove('hidden');
+                renderPieceSelectionButtons(p);
+            } else {
+                phaseBadge.textContent = '진행 중...';
+                btnThrow.disabled = true;
+                piecePanel.classList.add('hidden');
+            }
+
+            // 견제 카드 목록 렌더링
+            renderSabotageInventory(p);
+        }
+
+        function renderSabotageInventory(p) {
+            const list = document.getElementById('sabotage-cards-list');
+            document.getElementById('sabotage-count').textContent = `${p.sabotageCards.length}장`;
+
+            if (p.sabotageCards.length === 0) {
+                list.innerHTML = `<div class="text-[11px] text-slate-500 text-center py-2 bg-slate-950/50 rounded-lg">보유 중인 견제 카드가 없습니다.</div>`;
+                return;
+            }
+
+            const canUse = !p.isAI && !gameState.isProcessing && (gameState.phase === 'THROW' || gameState.phase === 'SELECT_PIECE');
+            list.innerHTML = p.sabotageCards.map((cardId, idx) => {
+                const card = SABOTAGE_CARDS[cardId];
+                return `
+                    <div class="flex items-center justify-between bg-slate-950/80 border border-rose-500/30 rounded-xl px-2.5 py-1.5">
+                        <div class="min-w-0 pr-2">
+                            <div class="text-xs font-bold text-rose-300 truncate">${card.icon} ${card.name}</div>
+                            <div class="text-[10px] text-slate-400 truncate">${card.desc}</div>
+                        </div>
+                        <button onclick="openSabotageTargetModal(${idx})" ${canUse ? '' : 'disabled'}
+                            class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-black transition ${canUse ? 'bg-rose-500 hover:bg-rose-400 text-white shadow' : 'bg-slate-800 text-slate-500 cursor-not-allowed'}">
+                            사용
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderPieceSelectionButtons(p) {
+            const list = document.getElementById('piece-buttons-list');
+            list.innerHTML = '';
+
+            const isStacked = p.pieces[0].pos >= 0 && p.pieces[0].pos === p.pieces[1].pos;
+            const movesToUse = gameState.pendingMoves[0];
+
+            if (isStacked) {
+                const nodeName = gameState.nodes[p.pieces[0].pos].name;
+                const btn = document.createElement('button');
+                btn.className = 'col-span-2 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shadow transition';
+                btn.innerHTML = `👥 업힌 말(×2) 이동 (${movesToUse > 0 ? '+'+movesToUse : movesToUse}칸)<br><span class="font-normal opacity-85">현재 위치: ${nodeName}</span>`;
+                btn.onclick = () => selectPieceToMove(0);
+                list.appendChild(btn);
+                return;
+            }
+
+            p.pieces.forEach((piece, idx) => {
+                const btn = document.createElement('button');
+                const isWaiting = piece.pos === -1;
+                const hasBoardPiece = p.pieces.some(pc => pc.pos >= 0);
+                const disabled = p.isAI || (isWaiting && movesToUse < 0 && hasBoardPiece);
+
+                const locText = isWaiting ? '출발 대기 중' : gameState.nodes[piece.pos].name;
+                btn.disabled = disabled;
+                btn.className = `py-2 px-2 rounded-xl border font-bold text-xs transition ${disabled ? 'bg-slate-800/40 border-slate-700 text-slate-500 cursor-not-allowed' : 'bg-slate-800 hover:bg-amber-500/20 border-amber-400/60 text-white'}`;
+                btn.innerHTML = `
+                    <div class="text-amber-300">${isWaiting ? '🆕 새 말 출발' : `🚩 말 #${idx + 1}`}</div>
+                    <div class="text-[10px] text-slate-300 truncate">${locText}</div>
+                `;
+                btn.onclick = () => selectPieceToMove(idx);
+                list.appendChild(btn);
+            });
+        }
+
+        function renderAll() {
+            renderBoardNodes();
+            renderTokens();
+            renderDashboard();
+            renderActionPanel();
+        }
+
+        /**
+         * 8. 견제 카드 사용 시스템 (타겟 지정 & AI 자동 견제)
+         */
+        function openSabotageTargetModal(cardIndex) {
+            const p = gameState.players[gameState.currentPlayerIdx];
+            const cardId = p.sabotageCards[cardIndex];
+            const card = SABOTAGE_CARDS[cardId];
+            const opponents = gameState.players.filter(opp => opp.id !== p.id);
+
+            const buttons = opponents.map(opp => ({
+                text: `🎯 ${opp.name} 저격하기 (총자산: ${getPlayerTotalAssets(opp).total.toLocaleString()}만원)`,
+                style: 'bg-rose-600 hover:bg-rose-500 text-white font-bold',
+                action: () => {
+                    closeEventModal();
+                    executeSabotage(p, opp, cardIndex);
+                }
+            }));
+            buttons.push({
+                text: '취소',
+                style: 'bg-slate-700 text-slate-200',
+                action: () => closeEventModal()
+            });
+
+            showEventModal({
+                icon: card.icon,
+                badge: '견제 공작 발동!',
+                title: `${card.name} - 대상 선택`,
+                desc: `${card.desc}<br><span class="text-rose-300 font-bold">어느 라이벌에게 사용하시겠습니까?</span>`,
+                buttons
+            });
+        }
+
+        function executeSabotage(attacker, target, cardIndex) {
+            const cardId = attacker.sabotageCards.splice(cardIndex, 1)[0];
+            const card = SABOTAGE_CARDS[cardId];
+            sfx.play('sabotage');
+
+            if (cardId === 'tax_audit') {
+                const penalty = Math.min(target.cash, Math.max(80, Math.round(target.cash * 0.15)));
+                target.cash -= penalty;
+                mcSpeak('긴급 세무조사!', `세상에! ${attacker.name}님이 ${target.name}님에게 세무조사를 의뢰해 현금 ${penalty}만원이 국고로 환수되었습니다!`);
+                addLog(`🕵️ <b>[견제: 세무조사]</b> ${attacker.name} → ${target.name} 현금 <b>-${penalty}만원</b> 환수!`, 'text-rose-400');
+            } else if (cardId === 'shutdown') {
+                const targetLands = gameState.nodes.filter(n => n.owner === target.id && n.level > 0);
+                if (targetLands.length > 0) {
+                    targetLands.sort((a, b) => getToll(b) - getToll(a));
+                    const bestLand = targetLands[0];
+                    bestLand.frozenTurns = 2;
+                    mcSpeak('영업정지 가처분!', `${attacker.name}님의 견제로 ${target.name}님의 핵심 상권 [${bestLand.name}]이 2턴간 영업정지 처분을 받았습니다!`);
+                    addLog(`🚧 <b>[견제: 영업정지]</b> ${target.name}님의 <b>${bestLand.name}</b> 통행료 2턴간 봉쇄!`, 'text-rose-400');
+                } else {
+                    target.cash = Math.max(0, target.cash - 100);
+                    mcSpeak('영업방해 과태료!', `봉쇄할 건물이 없어 ${target.name}님에게 영업방해 과태료 100만원이 부과되었습니다!`);
+                    addLog(`🚧 <b>[견제: 과태료]</b> ${target.name} 현금 -100만원!`, 'text-rose-400');
+                }
+            } else if (cardId === 'uturn_trap') {
+                const activePieces = target.pieces.filter(pc => pc.pos >= 0 && !pc.carried);
+                if (activePieces.length > 0) {
+                    const victimPiece = activePieces[0];
+                    // 2칸 강제 후퇴
+                    for (let i = 0; i < 2; i++) {
+                        const res = getNextPosition(victimPiece.pos, victimPiece.prevPos, -1, false);
+                        if (target.pieces[0].pos === target.pieces[1].pos) {
+                            target.pieces.forEach(tp => { tp.pos = res.next; });
+                        } else {
+                            victimPiece.pos = res.next;
+                        }
+                    }
+                    const newLoc = gameState.nodes[victimPiece.pos].name;
+                    mcSpeak('유턴 함정 발동!', `아이고! ${attacker.name}님의 함정에 걸려 ${target.name}님의 말이 [${newLoc}]까지 2칸 뒤로 후퇴했습니다!`);
+                    addLog(`↩️ <b>[견제: 유턴 함정]</b> ${target.name}님의 말이 2칸 후퇴하여 <b>[${newLoc}]</b>로 밀려났습니다!`, 'text-rose-400');
+                } else {
+                    target.cash = Math.max(0, target.cash - 100);
+                    addLog(`↩️ <b>[견제: 함정]</b> 보드 위 말이 없어 ${target.name}님에게 위자료 100만원 징수!`, 'text-rose-400');
+                }
+            } else if (cardId === 'scandal') {
+                if (target.salaryLevel > 1) {
+                    target.salaryLevel -= 1;
+                    mcSpeak('특종 스캔들 폭로!', `충격! ${attacker.name}님의 폭로로 ${target.name}님의 커리어 연봉 등급이 Lv.${target.salaryLevel}로 강등되었습니다!`);
+                    addLog(`📰 <b>[견제: 스캔들 폭로]</b> ${target.name}님의 연봉 등급이 <b>Lv.${target.salaryLevel}</b>로 강등되었습니다!`, 'text-rose-400');
+                } else {
+                    const fine = Math.min(target.cash, 120);
+                    target.cash -= fine;
+                    mcSpeak('악성 루머 피해!', `${target.name}님이 이미지 타격으로 합의금 ${fine}만원을 지출했습니다!`);
+                    addLog(`📰 <b>[견제: 스캔들]</b> ${target.name} 합의금 -${fine}만원!`, 'text-rose-400');
+                }
+            }
+
+            renderAll();
+        }
+
+        /**
+         * 9. 윷 던지기 로직
+         */
+        function getYutName(steps) {
+            return { '-1': '빽도', '1': '도', '2': '개', '3': '걸', '4': '윷', '5': '모' }[steps] || '';
+        }
+
+        async function handleThrowYut() {
+            if (gameState.phase !== 'THROW' || gameState.isProcessing) return;
+            gameState.isProcessing = true;
+            sfx.play('yut');
+
+            const sticks = [
+                Math.random() < 0.52,
+                Math.random() < 0.52,
+                Math.random() < 0.52,
+                Math.random() < 0.52
+            ];
+            const flatCount = sticks.filter(Boolean).length;
+            let steps = 0;
+            if (flatCount === 0) steps = 5;
+            else if (flatCount === 4) steps = 4;
+            else if (flatCount === 3) steps = 3;
+            else if (flatCount === 2) steps = 2;
+            else steps = sticks[0] ? -1 : 1;
+
+            const stickEls = document.querySelectorAll('.yut-stick');
+            stickEls.forEach((el, i) => {
+                el.classList.remove('yut-throwing');
+                void el.offsetWidth;
+                el.classList.add('yut-throwing');
+                if (sticks[i]) {
+                    el.className = 'yut-stick yut-throwing h-16 rounded-lg bg-amber-100 border-2 border-amber-500 flex flex-col justify-around items-center py-1 font-black text-xs ' + (i === 0 ? 'text-rose-600' : 'text-amber-900');
+                    el.innerHTML = i === 0 ? '<span>●</span><span>빽</span>' : '<span>✕</span><span>✕</span>';
+                } else {
+                    el.className = 'yut-stick yut-throwing h-16 rounded-lg bg-amber-800 border-2 border-amber-950 flex flex-col justify-center items-center py-1 text-amber-300/40 font-bold text-xs';
+                    el.innerHTML = '<span>등</span>';
+                }
+            });
+
+            await wait(700);
+
+            const p = gameState.players[gameState.currentPlayerIdx];
+            const yutName = getYutName(steps);
+            document.getElementById('yut-result-text').textContent = `✨ ${yutName}! (${steps > 0 ? '+' + steps : steps}칸)`;
+            gameState.pendingMoves.push(steps);
+
+            if (steps === 4 || steps === 5) {
+                mcSpeak(`${yutName} 대박!!`, `와아아!! ${p.name}님, [${yutName}]이 나왔습니다! 한 번 더 던질 수 있는 보너스 찬스입니다!`);
+                addLog(`🔥 <b>${p.name}</b>님 <b>[${yutName}]</b> 투척! 한 번 더 던집니다!`, 'text-orange-400');
+                gameState.isProcessing = false;
+                gameState.phase = 'THROW';
+                renderActionPanel();
+                if (p.isAI) {
+                    await wait(900);
+                    handleThrowYut();
+                }
+            } else {
+                const comments = {
+                    '-1': `어이쿠! ${p.name}님 빽도가 나왔네요! 전략적인 후퇴가 될까요?`,
+                    '1': `${p.name}님 '도'! 한 걸음씩 착실하게 나아갑니다.`,
+                    '2': `${p.name}님 '개'! 두 칸 전진 기회를 잡았습니다.`,
+                    '3': `${p.name}님 '걸'! 시원하게 세 칸 뻗어나갑니다!`
+                };
+                mcSpeak(`${yutName} (${steps > 0 ? '+'+steps : steps})`, comments[steps]);
+                addLog(`🎲 <b>${p.name}</b>님이 <b>[${yutName}]</b>을(를) 던졌습니다.`, 'text-amber-300');
+                gameState.isProcessing = false;
+                gameState.phase = 'SELECT_PIECE';
+                renderAll();
+                if (p.isAI) {
+                    await wait(850);
+                    aiChoosePiece();
+                }
+            }
+        }
+
+        /**
+         * 10. 51칸 보드 경로 계산 & 말 이동 엔진
+         */
+        function getNextPosition(currentPos, prevPos, steps, isStartOfMove) {
+            if (currentPos === -1) {
+                if (steps === -1) return { next: 35, lapCompleted: false };
+                return { next: steps, lapCompleted: false };
+            }
+
+            // 빽도(-1)
+            if (steps === -1) {
+                if (currentPos === 0) return { next: 35, lapCompleted: false };
+                if (currentPos === 36) return { next: 9, lapCompleted: false };
+                if (currentPos === 43) return { next: 18, lapCompleted: false };
+                if (currentPos === 39) return { next: prevPos >= 0 ? prevPos : 38, lapCompleted: false };
+                if (currentPos === 40) return { next: 39, lapCompleted: false };
+                if (currentPos === 46) return { next: 39, lapCompleted: false };
+                if (currentPos === 49) return { next: 13, lapCompleted: false };
+                if (currentPos === 50) return { next: 39, lapCompleted: false };
+                return { next: currentPos - 1, lapCompleted: false };
+            }
+
+            // 모서리/중앙 방에서 출발할 때 지름길 분기
+            if (isStartOfMove) {
+                if (currentPos === 9) return { next: 36, lapCompleted: false };   // 우상단 -> 창업 지름길
+                if (currentPos === 18) return { next: 43, lapCompleted: false };  // 좌상단 -> 해외투자 지름길
+                if (currentPos === 39) return { next: 46, lapCompleted: false };  // 중앙 광장 -> 출발점 직행 지름길
+                if (currentPos === 13) return { next: 49, lapCompleted: false };  // 상단 인생기로 -> 특종스튜디오 지름길
+            }
+
+            // 지름길 1: 36 -> 37 -> 38 -> 39(중앙) -> 40 -> 41 -> 42 -> 27(좌하단)
+            if (currentPos === 36) return { next: 37, lapCompleted: false };
+            if (currentPos === 37) return { next: 38, lapCompleted: false };
+            if (currentPos === 38) return { next: 39, lapCompleted: false };
+            if (currentPos === 39) return { next: 40, lapCompleted: false };
+            if (currentPos === 40) return { next: 41, lapCompleted: false };
+            if (currentPos === 41) return { next: 42, lapCompleted: false };
+            if (currentPos === 42) return { next: 27, lapCompleted: false };
+
+            // 지름길 2: 43 -> 44 -> 45 -> 39(중앙) -> 46 -> 47 -> 48 -> 0(완주!)
+            if (currentPos === 43) return { next: 44, lapCompleted: false };
+            if (currentPos === 44) return { next: 45, lapCompleted: false };
+            if (currentPos === 45) return { next: 39, lapCompleted: false };
+            if (currentPos === 46) return { next: 47, lapCompleted: false };
+            if (currentPos === 47) return { next: 48, lapCompleted: false };
+            if (currentPos === 48) return { next: 0, lapCompleted: true };
+
+            // 중앙 수직 지름길: 49(상단 허브) -> 39(중앙) -> 50(하단 허브) -> 31(하변 합류)
+            if (currentPos === 49) return { next: 39, lapCompleted: false };
+            if (currentPos === 50) return { next: 31, lapCompleted: false };
+
+            // 외곽 순환 (0 -> ... -> 35 -> 0)
+            if (currentPos === 35) return { next: 0, lapCompleted: true };
+            return { next: currentPos + 1, lapCompleted: false };
+        }
+
+        async function selectPieceToMove(pieceIdx) {
+            if (gameState.phase !== 'SELECT_PIECE' || gameState.isProcessing) return;
+            gameState.isProcessing = true;
+            gameState.phase = 'MOVING';
+            renderActionPanel();
+
+            const p = gameState.players[gameState.currentPlayerIdx];
+            const steps = gameState.pendingMoves.shift();
+            const mainPiece = p.pieces[pieceIdx];
+
+            const isStacked = mainPiece.pos >= 0 && p.pieces[0].pos === p.pieces[1].pos;
+            const movingPieces = isStacked ? [p.pieces[0], p.pieces[1]] : [mainPiece];
+
+            const totalSteps = Math.abs(steps);
+            const direction = steps < 0 ? -1 : 1;
+            let passedStart = false;
+
+            // 한 칸씩 점프하며 여유롭게 이동
+            for (let s = 0; s < totalSteps; s++) {
+                await wait(340);
+                sfx.play('step');
+
+                const cur = movingPieces[0].pos;
+                const prev = movingPieces[0].prevPos;
+                const res = getNextPosition(cur, prev, direction, s === 0);
+
+                movingPieces.forEach(mp => {
+                    mp.prevPos = mp.pos;
+                    mp.pos = res.next;
+                });
+
+                if (res.lapCompleted) passedStart = true;
+                renderTokens(p.id);
+            }
+
+            await wait(350);
+
+            const landedPos = movingPieces[0].pos;
+            const landedNode = gameState.nodes[landedPos];
+            addLog(`👣 <b>${p.name}</b>의 말${isStacked ? '(업기×2)' : ''}이 <b>[${landedNode.name}]</b>에 도착!`, 'text-slate-200');
+
+            // 1. 출발점 통과 정산 (1위 종부세 견제 + 월급 + 가족 수당)
+            if (passedStart) {
+                await handleStartPass(p, isStacked ? 2 : 1);
+            }
+
+            // 2. 업기 체크
+            if (!isStacked && p.pieces[0].pos >= 0 && p.pieces[0].pos === p.pieces[1].pos) {
+                p.pieces[1].carried = true;
+                sfx.play('coin');
+                mcSpeak('말 업기 합체!', `${p.name}님의 말 두 개가 하나로 합체했습니다! 이제 건설 속도가 2배로 빨라집니다!`);
+                addLog(`🤝 <b>업기 성공!</b> ${p.name}님의 말 2개가 합체했습니다!`, 'text-emerald-300');
+                await wait(600);
+            }
+
+            // 3. 상대 말 잡기 체크
+            let caughtOpponent = false;
+            for (const opp of gameState.players) {
+                if (opp.id === p.id) continue;
+                const oppPiecesOnNode = opp.pieces.filter(op => op.pos === landedPos);
+                if (oppPiecesOnNode.length > 0) {
+                    caughtOpponent = true;
+                    oppPiecesOnNode.forEach(op => {
+                        op.pos = -1;
+                        op.prevPos = -1;
+                        op.carried = false;
+                    });
+                    const steal = Math.min(opp.cash, Math.max(80, Math.round(opp.cash * 0.15)));
+                    opp.cash -= steal;
+                    p.cash += steal;
+
+                    sfx.play('catch');
+                    mcSpeak('잡기 역전극!!', `말도 안 돼!! ${p.name}님이 ${opp.name}님의 말을 잡아 출발점으로 돌려보내고 합의금 ${steal}만원을 챙깁니다!`);
+                    addLog(`💥 <b>잡기 대성공!</b> ${p.name}님이 ${opp.name}님의 말을 잡고 합의금 <b>+${steal}만원</b> 강탈 + 보너스 윷 획득!`, 'text-rose-400');
+                    await wait(800);
+                }
+            }
+
+            renderAll();
+
+            // 4. 도착한 칸 이벤트 처리
+            await resolveNodeLanding(p, landedNode, isStacked);
+            renderAll();
+
+            // 5. 다음 흐름 결정
+            if (caughtOpponent) {
+                gameState.isProcessing = false;
+                gameState.phase = 'THROW';
+                renderActionPanel();
+                if (p.isAI) {
+                    await wait(900);
+                    handleThrowYut();
+                }
+            } else if (gameState.pendingMoves.length > 0) {
+                gameState.isProcessing = false;
+                gameState.phase = 'SELECT_PIECE';
+                renderActionPanel();
+                if (p.isAI) {
+                    await wait(850);
+                    aiChoosePiece();
+                }
+            } else {
+                await wait(500);
+                endPlayerTurn();
+            }
+        }
+
+        /**
+         * 11. 출발점 통과 정산 (월급 + 가족수당 vs 1위 종합부동산세 견제)
+         */
+        async function handleStartPass(p, multiplier) {
+            const ranked = getRankedPlayers();
+            const isFirstPlace = ranked[0].player.id === p.id && gameState.currentTurn > 1;
+            const myLandsCount = gameState.nodes.filter(n => n.owner === p.id).length;
+
+            p.laps += multiplier;
+
+            if (isFirstPlace && myLandsCount >= 2) {
+                // 선두 독주 견제: 월급 대신 종합부동산세 납부
+                const tax = myLandsCount * 90;
+                const actualTax = Math.min(p.cash, tax);
+                p.cash -= actualTax;
+                sfx.play('bad');
+                mcSpeak('1위 종합부동산세!', `선두를 달리는 ${p.name}님! 완주 보너스 대신 보유 부동산 ${myLandsCount}곳에 대한 종부세 ${actualTax}만원을 납부합니다!`);
+                addLog(`🏛️ <b>[1위 견제: 종부세]</b> ${p.name}님이 월급 대신 종합부동산세 <b>-${actualTax}만원</b>을 납부했습니다.`, 'text-rose-300');
+            } else {
+                // 기본 월급 + 연봉 등급 보너스 + 직업 보너스 + 가족 수당
+                let salary = 250 + (p.salaryLevel * 60);
+                if (p.job === 'dev') salary = Math.round(salary * 1.3);
+                const familyAllowance = (p.married ? 50 : 0) + (p.children * 60);
+                const total = (salary + familyAllowance) * multiplier;
+
+                p.cash += total;
+                sfx.play('coin');
+                mcSpeak('달콤한 월급날!', `${p.name}님 완주 축하합니다! 연봉(Lv.${p.salaryLevel})과 가족수당을 합쳐 총 ${total}만원이 입금되었습니다!`);
+                addLog(`💰 <b>월급날 정산!</b> ${p.name}님이 <b>+${total}만원</b>(연봉+가족수당)을 수령했습니다!`, 'text-emerald-400');
+            }
+            await wait(700);
+        }
+
+        /**
+         * 12. 칸 도착 이벤트 해결 (부동산, 강제 M&A, 리스크 함정, 인생 기로, 견제공작소)
+         */
+        function getBuildCost(p, node, targetLevel) {
+            let cost = Math.round(node.price * (0.5 + targetLevel * 0.25));
+            if (p.job === 'builder') cost = Math.round(cost * 0.75);
+            return cost;
+        }
+
+        function getToll(node) {
+            if (node.owner === null || node.level === 0 || node.frozenTurns > 0) return 0;
+            const multipliers = [0, 0.65, 1.3, 2.1, 3.4];
+            return Math.round(node.price * multipliers[node.level]);
+        }
+
+        function resolveNodeLanding(p, node, isStacked) {
+            return new Promise(async (resolve) => {
+                // A. 부동산 칸
+                if (['land', 'corner_tr', 'corner_tl', 'corner_bl', 'center'].includes(node.type)) {
+                    // 1) 빈 땅 매입
+                    if (node.owner === null) {
+                        const stackCost = node.price + getBuildCost(p, node, 2);
+                        if (p.cash < node.price) {
+                            mcSpeak('자금 부족!', `아쉽네요! ${p.name}님, 현금이 부족해 [${node.name}] 매입 기회를 놓칩니다.`);
+                            addLog(`💸 현금 부족으로 <b>${node.name}</b> 매입 실패.`, 'text-slate-400');
+                            return resolve();
+                        }
+
+                        if (p.isAI) {
+                            if (p.cash >= node.price + 120) {
+                                const useStack = isStacked && p.cash >= stackCost + 120;
+                                const cost = useStack ? stackCost : node.price;
+                                const lvl = useStack ? 2 : 1;
+                                p.cash -= cost;
+                                node.owner = p.id;
+                                node.level = lvl;
+                                sfx.play('coin');
+                                mcSpeak('부동산 매입!', `${p.name}님이 [${node.name}]에 ${BUILDING_NAMES[lvl]}을 올렸습니다!`);
+                                addLog(`🏢 <b>${p.name}</b>님이 <b>${node.name}</b>(${BUILDING_NAMES[lvl]})을 ${cost}만원에 매입!`, 'text-sky-300');
+                            }
+                            return resolve();
+                        }
+
+                        const buttons = [{
+                            text: `🚩 토지 매입하기 (-${node.price}만원)`,
+                            style: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black',
+                            action: () => {
+                                p.cash -= node.price;
+                                node.owner = p.id;
+                                node.level = 1;
+                                sfx.play('coin');
+                                mcSpeak('내 집 마련 성공!', `${p.name}님이 [${node.name}]의 새로운 주인이 되었습니다!`);
+                                addLog(`🚩 <b>${p.name}</b>님이 <b>${node.name}</b> 토지를 매입했습니다!`, 'text-emerald-300');
+                                closeEventModal(); resolve();
+                            }
+                        }];
+                        if (isStacked && p.cash >= stackCost) {
+                            buttons.unshift({
+                                text: `🏠 [업기 보너스] 토지+빌라 동시 건설 (-${stackCost}만원)`,
+                                style: 'bg-amber-400 hover:bg-amber-300 text-slate-950 font-black',
+                                action: () => {
+                                    p.cash -= stackCost;
+                                    node.owner = p.id;
+                                    node.level = 2;
+                                    sfx.play('coin');
+                                    mcSpeak('초고속 2단계 건설!', `업기 시너지 폭발! ${p.name}님이 [${node.name}]에 빌라까지 한 번에 세웠습니다!`);
+                                    addLog(`🏠 <b>${p.name}</b>님이 업기 보너스로 <b>${node.name}</b> 빌라 건설!`, 'text-amber-300');
+                                    closeEventModal(); resolve();
+                                }
+                            });
+                        }
+                        buttons.push({
+                            text: '매입하지 않고 지나가기',
+                            style: 'bg-slate-700 text-slate-200',
+                            action: () => { closeEventModal(); resolve(); }
+                        });
+
+                        showEventModal({
+                            icon: node.icon,
+                            badge: `${node.zone} 구역 · 신규 부동산`,
+                            title: `${node.name} 매입`,
+                            desc: `보유 현금: <b>${p.cash}만원</b> | 매입가: <b>${node.price}만원</b>`,
+                            buttons
+                        });
+                        return;
+                    }
+
+                    // 2) 내 땅 증축
+                    if (node.owner === p.id) {
+                        if (node.level >= 4) {
+                            addLog(`🏰 이미 최고 등급인 <b>${node.name} 랜드마크</b>입니다!`, 'text-amber-300');
+                            return resolve();
+                        }
+                        const stepUp = isStacked ? Math.min(2, 4 - node.level) : 1;
+                        const nextLevel = node.level + stepUp;
+                        const buildCost = getBuildCost(p, node, nextLevel);
+
+                        if (p.cash < buildCost) {
+                            addLog(`💸 증축 비용(${buildCost}만원)이 부족합니다.`, 'text-slate-400');
+                            return resolve();
+                        }
+
+                        if (p.isAI) {
+                            if (p.cash >= buildCost + 150) {
+                                p.cash -= buildCost;
+                                node.level = nextLevel;
+                                sfx.play('coin');
+                                mcSpeak('건물 증축!', `${p.name}님이 [${node.name}]을 ${BUILDING_NAMES[nextLevel]}(으)로 업그레이드했습니다!`);
+                                addLog(`🏗️ <b>${p.name}</b>님이 <b>${node.name}</b>을(를) <b>${BUILDING_NAMES[nextLevel]}</b>(으)로 증축!`, 'text-sky-300');
+                            }
+                            return resolve();
+                        }
+
+                        showEventModal({
+                            icon: BUILDING_ICONS[nextLevel],
+                            badge: isStacked ? '업기 2단계 증축 찬스!' : '부동산 업그레이드',
+                            title: `${node.name} → ${BUILDING_NAMES[nextLevel]}`,
+                            desc: `증축 비용: <b>${buildCost}만원</b> (보유 현금: ${p.cash}만원)`,
+                            buttons: [
+                                {
+                                    text: `🏗️ ${BUILDING_NAMES[nextLevel]} 증축하기 (-${buildCost}만원)`,
+                                    style: 'bg-amber-400 hover:bg-amber-300 text-slate-950 font-black',
+                                    action: () => {
+                                        p.cash -= buildCost;
+                                        node.level = nextLevel;
+                                        sfx.play('coin');
+                                        mcSpeak('랜드마크를 향하여!', `${p.name}님이 [${node.name}]을 ${BUILDING_NAMES[nextLevel]}(으)로 증축했습니다!`);
+                                        addLog(`🏗️ <b>${p.name}</b>님이 <b>${node.name}</b>을(를) <b>${BUILDING_NAMES[nextLevel]}</b>(으)로 증축!`, 'text-amber-300');
+                                        closeEventModal(); resolve();
+                                    }
+                                },
+                                {
+                                    text: '다음에 증축하기',
+                                    style: 'bg-slate-700 text-slate-200',
+                                    action: () => { closeEventModal(); resolve(); }
+                                }
+                            ]
+                        });
+                        return;
+                    }
+
+                    // 3) 남의 땅 도착: 영업정지 체크 -> 통행료 지불 -> 강제 M&A 인수 옵션
+                    const owner = gameState.players[node.owner];
+                    if (node.frozenTurns > 0) {
+                        mcSpeak('영업정지 면제!', `행운이네요! [${node.name}]은 현재 영업정지 처분 중이라 ${p.name}님이 통행료를 한 푼도 내지 않습니다!`);
+                        addLog(`🚧 <b>[영업정지 구역]</b> ${p.name}님이 통행료 없이 통과했습니다!`, 'text-emerald-300');
+                        return resolve();
+                    }
+
+                    let toll = getToll(node);
+                    if (p.job === 'creator') toll = Math.round(toll * 0.8);
+                    const actualPaid = Math.min(p.cash, toll);
+                    p.cash -= actualPaid;
+                    owner.cash += actualPaid;
+                    sfx.play('bad');
+
+                    mcSpeak('통행료 징수!', `아이고! ${p.name}님이 ${owner.name}님의 [${node.name}]에 걸려 통행료 ${actualPaid}만원을 지불합니다!`);
+                    addLog(`💸 <b>통행료 지불!</b> ${p.name} → ${owner.name} (<b>${node.name}</b>) <b>${actualPaid}만원</b> 지불.`, 'text-rose-300');
+
+                    // 강제 M&A 인수 제안 (랜드마크(4단계) 미만이고 현금이 인수비 이상일 때)
+                    const takeoverCost = Math.round(node.price * (0.6 + node.level * 0.5) * 1.5);
+                    if (node.level < 4 && p.cash >= takeoverCost) {
+                        if (p.isAI) {
+                            // AI는 현금이 아주 넉넉할 때 40% 확률로 강제 M&A 실행
+                            if (p.cash >= takeoverCost + 350 && Math.random() < 0.4) {
+                                p.cash -= takeoverCost;
+                                owner.cash += takeoverCost;
+                                node.owner = p.id;
+                                sfx.play('sabotage');
+                                mcSpeak('충격의 강제 M&A!!', `세상에!! ${p.name}님이 인수 대금 ${takeoverCost}만원을 쏟아부어 ${owner.name}님의 [${node.name}]을 강제로 인수했습니다!`);
+                                addLog(`⚔️ <b>[강제 M&A]</b> ${p.name}님이 ${owner.name}님의 <b>${node.name}</b>을 ${takeoverCost}만원에 강제 인수!`, 'text-amber-300');
+                            }
+                            return resolve();
+                        }
+
+                        await wait(500);
+                        showEventModal({
+                            icon: '⚔️',
+                            badge: '적대적 강제 M&A 찬스!',
+                            title: `${owner.name}님의 [${node.name}] 강제 인수`,
+                            desc: `통행료 ${actualPaid}만원을 지불했습니다.<br>인수 대금 <b>${takeoverCost}만원</b>을 지불하면 이 건물을 즉시 내 소유로 빼앗아 올 수 있습니다!`,
+                            buttons: [
+                                {
+                                    text: `⚔️ 강제 M&A 실행하기 (-${takeoverCost}만원)`,
+                                    style: 'bg-rose-600 hover:bg-rose-500 text-white font-black',
+                                    action: () => {
+                                        p.cash -= takeoverCost;
+                                        owner.cash += takeoverCost;
+                                        node.owner = p.id;
+                                        sfx.play('sabotage');
+                                        mcSpeak('적대적 M&A 성사!!', `와아!! ${p.name}님이 ${owner.name}님의 [${node.name}]을 ${takeoverCost}만원에 강제 인수해 버렸습니다!`);
+                                        addLog(`⚔️ <b>[강제 M&A]</b> ${p.name}님이 ${owner.name}님의 <b>${node.name}</b>을 강제 인수했습니다!`, 'text-amber-300');
+                                        closeEventModal(); resolve();
+                                    }
+                                },
+                                {
+                                    text: '인수하지 않고 넘어간다',
+                                    style: 'bg-slate-700 text-slate-200',
+                                    action: () => { closeEventModal(); resolve(); }
+                                }
+                            ]
+                        });
+                        return;
+                    }
+                    return resolve();
+                }
+
+                // B. 부정적 리스크 함정 칸들!
+                if (node.type === 'trap_scam') {
+                    const loss = Math.min(p.cash, Math.max(100, Math.round(p.cash * 0.2)));
+                    p.cash -= loss;
+                    sfx.play('bad');
+                    mcSpeak('보이스피싱 경보!', `비상사태!! ${p.name}님이 교묘한 보이스피싱에 속아 현금 ${loss}만원을 날렸습니다!`);
+                    addLog(`📵 <b>[리스크: 보이스피싱]</b> ${p.name}님 현금 <b>-${loss}만원</b> 피해!`, 'text-rose-400');
+                    return resolve();
+                }
+
+                if (node.type === 'trap_fire') {
+                    const myBuildings = gameState.nodes.filter(n => n.owner === p.id && n.level > 0);
+                    if (myBuildings.length > 0) {
+                        const victim = myBuildings[Math.floor(Math.random() * myBuildings.length)];
+                        victim.level -= 1;
+                        if (victim.level === 0) victim.owner = null;
+                        sfx.play('bad');
+                        mcSpeak('건물 화재 발생!!', `아이고!! ${p.name}님의 [${victim.name}] 건물에 화재가 발생해 등급이 1단계 강등되었습니다!`);
+                        addLog(`🔥 <b>[리스크: 건물 화재]</b> ${p.name}님의 <b>${victim.name}</b> 등급이 1단계 하락했습니다!`, 'text-rose-400');
+                    } else {
+                        const fine = Math.min(p.cash, 100);
+                        p.cash -= fine;
+                        sfx.play('bad');
+                        mcSpeak('소방 안전 과태료!', `소유 건물이 없어 ${p.name}님에게 화재 예방 과태료 ${fine}만원이 부과되었습니다!`);
+                        addLog(`🔥 <b>[리스크: 과태료]</b> ${p.name}님 -${fine}만원 지출.`, 'text-rose-400');
+                    }
+                    return resolve();
+                }
+
+                if (node.type === 'trap_tax') {
+                    const assets = getPlayerTotalAssets(p);
+                    const tax = Math.min(p.cash, Math.max(80, Math.round(assets.total * 0.1)));
+                    p.cash -= tax;
+                    sfx.play('bad');
+                    mcSpeak('국세청 특별 징수!', `자진 납세의 시간! ${p.name}님 총자산의 10%인 세금 ${tax}만원이 징수되었습니다!`);
+                    addLog(`🧾 <b>[리스크: 국세청 징수]</b> ${p.name}님 세금 <b>-${tax}만원</b> 납부.`, 'text-rose-400');
+                    return resolve();
+                }
+
+                if (node.type === 'trap_recession') {
+                    sfx.play('bad');
+                    mcSpeak('글로벌 경기 침체!', `전 세계 경기 침체 충격! 모든 플레이어가 보유 부동산 1곳당 80만원의 유지비를 납부합니다!`);
+                    gameState.players.forEach(pl => {
+                        const cnt = gameState.nodes.filter(n => n.owner === pl.id).length;
+                        const fee = Math.min(pl.cash, cnt * 80);
+                        pl.cash -= fee;
+                        if (fee > 0) addLog(`📉 <b>[경기 침체]</b> ${pl.name}님 부동산 유지비 -${fee}만원 납부.`, 'text-rose-300');
+                    });
+                    return resolve();
+                }
+
+                if (node.type === 'hospital') {
+                    const bill = Math.min(p.cash, 100);
+                    p.cash -= bill;
+                    p.skipTurns = 1;
+                    sfx.play('bad');
+                    mcSpeak('과로 응급실 입원!', `무리하셨군요! ${p.name}님, 치료비 ${bill}만원을 내고 다음 1턴 동안 병원에서 휴식합니다!`);
+                    addLog(`🏥 <b>[리스크: 과로 입원]</b> ${p.name}님 치료비 -${bill}만원 + 1턴 휴식.`, 'text-rose-400');
+                    return resolve();
+                }
+
+                // C. 견제 공작소 (견제 카드 획득)
+                if (node.type === 'sabotage_shop') {
+                    const cardKeys = Object.keys(SABOTAGE_CARDS);
+                    const drawn = cardKeys[Math.floor(Math.random() * cardKeys.length)];
+                    const cardObj = SABOTAGE_CARDS[drawn];
+                    p.sabotageCards.push(drawn);
+                    sfx.play('coin');
+                    mcSpeak('견제 카드 획득!', `오호! ${p.name}님이 라이벌을 흔들 수 있는 [${cardObj.name}] 카드를 손에 넣었습니다!`);
+                    addLog(`🕵️ <b>[견제 카드 획득]</b> ${p.name}님이 <b>[${cardObj.icon} ${cardObj.name}]</b> 카드를 얻었습니다!`, 'text-violet-300');
+                    return resolve();
+                }
+
+                // D. 인생게임 핵심: 인생 기로 선택 팝업!
+                if (node.type === 'life_choice') {
+                    triggerLifeChoice(p, resolve);
+                    return;
+                }
+
+                // E. 주식 거래소
+                if (node.type === 'stock') {
+                    triggerStockEvent(p, resolve);
+                    return;
+                }
+
+                // F. 직업 센터
+                if (node.type === 'job') {
+                    triggerJobChange(p, resolve);
+                    return;
+                }
+
+                resolve();
+            });
+        }
+
+        /**
+         * 13. 인생게임 핵심 선택지 시스템 (진로, 결혼, 자녀 출산, 승진/창업)
+         */
+        function triggerLifeChoice(p, resolve) {
+            // 플레이어의 현재 인생 단계에 맞는 선택지 생성
+            let scenario;
+            if (p.education === '고졸') {
+                scenario = {
+                    icon: '🎓',
+                    badge: '인생의 첫 번째 갈림길 · 진로',
+                    title: '대학 진학 vs 조기 취업',
+                    desc: '학자금을 투자해 고연봉 엘리트 코스를 밟을까요, 아니면 바로 사회에 뛰어둘까요?',
+                    optA: {
+                        text: '🎓 명문대 진학 (-250만 / 연봉 등급 +2 & 학력 대졸)',
+                        canAfford: p.cash >= 250,
+                        run: () => {
+                            p.cash -= 250;
+                            p.education = '대졸';
+                            p.salaryLevel = Math.min(5, p.salaryLevel + 2);
+                            sfx.play('coin');
+                            mcSpeak('명문대 입학!', `${p.name}님이 학자금 250만원을 투자해 연봉 등급 Lv.${p.salaryLevel} 엘리트로 도약합니다!`);
+                            addLog(`🎓 <b>[인생 선택]</b> ${p.name}님 대학 진학 성공! (연봉 Lv.${p.salaryLevel})`, 'text-pink-300');
+                        }
+                    },
+                    optB: {
+                        text: '💼 조기 취업 선택 (+250만원 즉시 지급)',
+                        canAfford: true,
+                        run: () => {
+                            p.cash += 250;
+                            p.education = '실무파';
+                            sfx.play('coin');
+                            mcSpeak('조기 취업 성공!', `${p.name}님이 남들보다 먼저 취업 전선에 뛰어들어 종잣돈 250만원을 확보했습니다!`);
+                            addLog(`💼 <b>[인생 선택]</b> ${p.name}님 조기 취업으로 종잣돈 +250만원 획득!`, 'text-emerald-300');
+                        }
+                    }
+                };
+            } else if (!p.married) {
+                scenario = {
+                    icon: '💍',
+                    badge: '인생의 두 번째 갈림길 · 결혼',
+                    title: '운명의 결혼식 vs 화려한 싱글',
+                    desc: '평생의 동반자와 가정을 꾸릴까요, 아니면 자유로운 비혼 라이프를 즐길까요?',
+                    optA: {
+                        text: '💒 성대한 결혼식 (-200만 / 배우자 핀 획득 + 매년 가족수당)',
+                        canAfford: p.cash >= 200,
+                        run: () => {
+                            p.cash -= 200;
+                            p.married = true;
+                            // 다른 플레이어들에게 축의금 50만씩 징수
+                            let gift = 0;
+                            gameState.players.forEach(o => {
+                                if (o.id !== p.id) {
+                                    const g = Math.min(o.cash, 50);
+                                    o.cash -= g; gift += g;
+                                }
+                            });
+                            p.cash += gift;
+                            sfx.play('coin');
+                            mcSpeak('세기의 결혼식!!', `축하합니다!! ${p.name}님이 결혼에 골인하여 배우자 핀과 축의금 ${gift}만원을 받았습니다!`);
+                            addLog(`💒 <b>[인생 선택: 결혼]</b> ${p.name}님 결혼 골인! 배우자 핀 획득 & 축의금 +${gift}만원!`, 'text-pink-300');
+                        }
+                    },
+                    optB: {
+                        text: '🥂 화려한 비혼 라이프 (현금 +150만원 & 견제 카드 1장)',
+                        canAfford: true,
+                        run: () => {
+                            p.cash += 150;
+                            const keys = Object.keys(SABOTAGE_CARDS);
+                            p.sabotageCards.push(keys[Math.floor(Math.random() * keys.length)]);
+                            sfx.play('coin');
+                            mcSpeak('자유로운 싱글 라이프!', `${p.name}님이 비혼을 선언하며 여유 자금 150만원과 견제 카드를 챙겼습니다!`);
+                            addLog(`🥂 <b>[인생 선택: 비혼]</b> ${p.name}님 여유 자금 +150만원 & 견제 카드 획득!`, 'text-sky-300');
+                        }
+                    }
+                };
+            } else {
+                scenario = {
+                    icon: '👶',
+                    badge: '인생의 세 번째 갈림길 · 가정과 커리어',
+                    title: '자녀 출산 양육 vs 임원 승진 도전',
+                    desc: '소중한 자녀 핀을 늘려 은퇴 보너스를 키울까요, 커리어 연봉을 극대화할까요?',
+                    optA: {
+                        text: '👶 사랑스러운 자녀 출산 (자녀 핀 +1 / 은퇴 보너스 +300만)',
+                        canAfford: true,
+                        run: () => {
+                            p.children += 1;
+                            p.cash += 100; // 정부 출산장려금
+                            sfx.play('coin');
+                            mcSpeak('경사 났네 경사 났어!', `${p.name}님 가정에 새 생명이 찾아왔습니다! 자녀 핀(${p.children}명)과 출산장려금 100만원을 획득합니다!`);
+                            addLog(`👶 <b>[인생 선택: 출산]</b> ${p.name}님 자녀 핀 +1명 (총 ${p.children}자녀) & 장려금 +100만원!`, 'text-pink-300');
+                        }
+                    },
+                    optB: {
+                        text: '🚀 초고속 임원 승진 (연봉 등급 +1 상승)',
+                        canAfford: true,
+                        run: () => {
+                            p.salaryLevel = Math.min(5, p.salaryLevel + 1);
+                            sfx.play('coin');
+                            mcSpeak('임원 승진 돌파!', `${p.name}님이 초고속 승진에 성공해 연봉 등급이 Lv.${p.salaryLevel}로 올랐습니다!`);
+                            addLog(`🚀 <b>[인생 선택: 승진]</b> ${p.name}님 연봉 등급 Lv.${p.salaryLevel} 달성!`, 'text-amber-300');
+                        }
+                    }
+                };
+            }
+
+            if (p.isAI) {
+                if (scenario.optA.canAfford && Math.random() < 0.65) scenario.optA.run();
+                else scenario.optB.run();
+                return resolve();
+            }
+
+            const buttons = [];
+            if (scenario.optA.canAfford) {
+                buttons.push({
+                    text: scenario.optA.text,
+                    style: 'bg-pink-500 hover:bg-pink-400 text-white font-black',
+                    action: () => { scenario.optA.run(); closeEventModal(); resolve(); }
+                });
+            }
+            buttons.push({
+                text: scenario.optB.text,
+                style: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black',
+                action: () => { scenario.optB.run(); closeEventModal(); resolve(); }
+            });
+
+            showEventModal({
+                icon: scenario.icon,
+                badge: scenario.badge,
+                title: scenario.title,
+                desc: scenario.desc,
+                buttons
+            });
+        }
+
+        function triggerStockEvent(p, resolve) {
+            let msg = '';
+            if (p.stockValue > 0) {
+                const rate = (Math.random() * 0.95) - 0.35; // -35% ~ +60%
+                const diff = Math.round(p.stockValue * rate);
+                p.stockValue = Math.max(0, p.stockValue + diff);
+                msg = diff >= 0
+                    ? `보유 주식이 급등하여 <b>+${diff}만원</b> 평가익이 발생했습니다! (현재: ${p.stockValue}만원)`
+                    : `보유 주식이 하락하여 <b>${diff}만원</b> 평가손실이 발생했습니다. (현재: ${p.stockValue}만원)`;
+                addLog(`📊 <b>[주식 시장]</b> ${p.name}님 주식 평가액 ${diff >= 0 ? '+'+diff : diff}만원 변동.`, diff >= 0 ? 'text-emerald-300' : 'text-rose-300');
+            }
+
+            if (p.isAI) {
+                if (p.cash >= 400) {
+                    p.cash -= 200;
+                    p.stockValue += 200;
+                    addLog(`📈 <b>${p.name}</b>님 우량주 200만원 매수.`, 'text-sky-300');
+                }
+                return resolve();
+            }
+
+            const buttons = [];
+            if (p.cash >= 200) {
+                buttons.push({
+                    text: '📈 우량주 200만원 매수하기',
+                    style: 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black',
+                    action: () => {
+                        p.cash -= 200; p.stockValue += 200; sfx.play('coin');
+                        addLog(`📈 <b>${p.name}</b>님 주식 200만원 매수.`, 'text-emerald-300');
+                        closeEventModal(); resolve();
+                    }
+                });
+            }
+            if (p.stockValue > 0) {
+                buttons.push({
+                    text: `💰 보유 주식 전액 현금화 (${p.stockValue}만원)`,
+                    style: 'bg-amber-400 text-slate-950 font-black',
+                    action: () => {
+                        const cashed = p.stockValue;
+                        p.cash += cashed; p.stockValue = 0; sfx.play('coin');
+                        addLog(`💰 <b>${p.name}</b>님 주식 전액 매도 (+${cashed}만원).`, 'text-amber-300');
+                        closeEventModal(); resolve();
+                    }
+                });
+            }
+            buttons.push({ text: '관망하고 나가기', style: 'bg-slate-700 text-slate-200', action: () => { closeEventModal(); resolve(); } });
+
+            showEventModal({
+                icon: '📊', badge: '증권 거래소', title: '글로벌 주식 시장',
+                desc: `${msg || '우량주에 투자해 은퇴 자산을 불려보세요!'}<br>보유 현금: <b>${p.cash}만원</b> | 주식: <b>${p.stockValue}만원</b>`,
+                buttons
+            });
+        }
+
+        function triggerJobChange(p, resolve) {
+            if (p.isAI) {
+                const keys = Object.keys(JOBS);
+                p.job = keys[Math.floor(Math.random() * keys.length)];
+                addLog(`👔 <b>${p.name}</b>님 <b>[${JOBS[p.job].name}]</b>(으)로 이직!`, 'text-indigo-300');
+                return resolve();
+            }
+            const buttons = Object.values(JOBS).map(j => ({
+                text: `${j.icon} ${j.name} (${j.desc}) ${p.job === j.id ? '✅' : ''}`,
+                style: p.job === j.id ? 'bg-indigo-600 text-white font-bold' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600',
+                action: () => {
+                    p.job = j.id; sfx.play('coin');
+                    mcSpeak('커리어 전직!', `${p.name}님이 [${j.name}](으)로 직업을 변경했습니다!`);
+                    addLog(`👔 <b>${p.name}</b>님 <b>[${j.name}]</b>(으)로 전직!`, 'text-indigo-300');
+                    closeEventModal(); resolve();
+                }
+            }));
+            showEventModal({ icon: '👔', badge: '커리어 센터', title: '직업 선택 및 이직', desc: '원하는 직업 패시브를 선택하세요!', buttons });
+        }
+
+        /**
+         * 14. 턴 종료 및 다음 플레이어 전환
+         */
+        async function endPlayerTurn() {
+            const curPlayer = gameState.players[gameState.currentPlayerIdx];
+
+            // 펀드매니저 이자 패시브
+            if (curPlayer.job === 'fund' && curPlayer.cash > 0) {
+                const interest = Math.round(curPlayer.cash * 0.05);
+                curPlayer.cash += interest;
+                addLog(`📈 <b>[펀드매니저]</b> ${curPlayer.name}님 현금 이자 <b>+${interest}만원</b> 획득.`, 'text-emerald-300');
+            }
+
+            // 다음 플레이어 전환
+            let nextIdx = gameState.currentPlayerIdx + 1;
+            if (nextIdx >= gameState.players.length) {
+                nextIdx = 0;
+                gameState.currentTurn += 1;
+
+                // 라운드(연수)가 바뀔 때마다 영업정지 카운트 차감
+                gameState.nodes.forEach(n => {
+                    if (n.frozenTurns > 0) n.frozenTurns -= 1;
+                });
+            }
+
+            if (gameState.currentTurn > gameState.maxTurns) {
+                finishGame();
+                return;
+            }
+
+            gameState.currentPlayerIdx = nextIdx;
+            gameState.phase = 'THROW';
+            gameState.pendingMoves = [];
+            gameState.isProcessing = false;
+            document.getElementById('yut-result-text').textContent = '윷을 던져주세요!';
+
+            const nextPlayer = gameState.players[nextIdx];
+
+            if (nextPlayer.skipTurns > 0) {
+                nextPlayer.skipTurns -= 1;
+                mcSpeak('병원 휴식 중...', `${nextPlayer.name}님은 아직 병원에서 회복 중이라 이번 턴을 쉬어갑니다.`);
+                addLog(`🏥 <b>${nextPlayer.name}</b>님 입원 휴식으로 턴 건너뜀.`, 'text-rose-400');
+                renderAll();
+                await wait(1100);
+                endPlayerTurn();
+                return;
+            }
+
+            mcSpeak(`${gameState.currentTurn}년차 진행 중`, `다음 차례는 ${nextPlayer.name}님입니다! ${nextPlayer.sabotageCards.length > 0 ? '견제 카드를 쓸 타이밍일까요?' : '윷을 던져주세요!'}`);
+            renderAll();
+            checkAITurn();
+        }
+
+        /**
+         * 15. AI 봇 의사결정 (견제 카드 사용 + 말 선택)
+         */
+        async function checkAITurn() {
+            const p = gameState.players[gameState.currentPlayerIdx];
+            if (!p || !p.isAI || gameState.phase !== 'THROW') return;
+
+            await wait(800);
+
+            // AI가 견제 카드를 가지고 있으면 55% 확률로 현재 1위 플레이어를 저격!
+            if (p.sabotageCards.length > 0 && Math.random() < 0.55) {
+                const ranked = getRankedPlayers();
+                const target = ranked.find(r => r.player.id !== p.id)?.player;
+                if (target) {
+                    executeSabotage(p, target, 0);
+                    await wait(1000);
+                }
+            }
+
+            handleThrowYut();
+        }
+
+        function aiChoosePiece() {
+            const p = gameState.players[gameState.currentPlayerIdx];
+            if (!p || !p.isAI || gameState.phase !== 'SELECT_PIECE') return;
+
+            const steps = gameState.pendingMoves[0];
+            const p0Waiting = p.pieces[0].pos === -1;
+            const p1Waiting = p.pieces[1].pos === -1;
+
+            let chosenIdx = 0;
+            if (!p0Waiting && p1Waiting) chosenIdx = (steps > 0 && Math.random() < 0.45) ? 1 : 0;
+            else if (p0Waiting && !p1Waiting) chosenIdx = (steps > 0 && Math.random() < 0.45) ? 0 : 1;
+            else if (!p0Waiting && !p1Waiting) chosenIdx = Math.random() < 0.5 ? 0 : 1;
+
+            selectPieceToMove(chosenIdx);
+        }
+
+        /**
+         * 16. 최종 은퇴 결산
+         */
+        function finishGame() {
+            gameState.phase = 'GAMEOVER';
+            sfx.play('coin');
+            const ranked = getRankedPlayers();
+            const winner = ranked[0].player;
+
+            mcSpeak('최종 우승자 탄생!!', `대단원의 막이 내립니다! 영예의 인생마불 2.0 최종 우승자는 총자산 ${ranked[0].assets.total.toLocaleString()}만원의 ${winner.name}님입니다!!`);
+
+            const container = document.getElementById('final-rankings');
+            container.innerHTML = ranked.map((item, idx) => {
+                const p = item.player;
+                const a = item.assets;
+                const medals = ['🥇 1위 (최종 우승)', '🥈 2위', '🥉 3위', '4위'];
+                const highlight = idx === 0
+                    ? 'bg-gradient-to-r from-amber-500/25 to-orange-500/20 border-amber-400'
+                    : 'bg-slate-800/75 border-slate-700';
+
+                return `
+                    <div class="p-4 rounded-2xl border ${highlight} flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="text-xs font-black px-2 py-0.5 rounded-full ${idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-200'}">${medals[idx]}</span>
+                                <span class="w-3 h-3 rounded-full ${p.color.bg}"></span>
+                                <span class="font-bold text-base text-white">${p.name}</span>
+                                <span class="text-xs text-slate-400">(${JOBS[p.job].name} Lv.${p.salaryLevel})</span>
+                            </div>
+                            <div class="text-xs text-slate-300 leading-relaxed">
+                                현금 <b>${a.cash.toLocaleString()}만</b> + 부동산 <b>${a.realEstate.toLocaleString()}만</b> + 주식 <b>${a.stock.toLocaleString()}만</b> + 가족핀보너스 <b>${a.familyBonus.toLocaleString()}만</b>
+                            </div>
+                        </div>
+                        <div class="sm:text-right">
+                            <div class="text-[11px] text-slate-400">최종 은퇴 총자산</div>
+                            <div class="font-game text-2xl text-amber-300">${a.total.toLocaleString()}만원</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('gameover-modal').style.display = 'flex';
+        }
+
+        /**
+         * 17. 로그 & 커스텀 이벤트 모달 유틸리티
+         */
+        function addLog(htmlMsg, colorClass = 'text-slate-300') {
+            const logBox = document.getElementById('game-log');
+            const entry = document.createElement('div');
+            entry.className = `p-1.5 rounded-lg bg-slate-950/60 border border-slate-800/70 leading-snug ${colorClass}`;
+            entry.innerHTML = htmlMsg;
+            logBox.prepend(entry);
+        }
+
+        function showEventModal({ icon, badge, title, desc, buttons }) {
+            document.getElementById('event-icon').textContent = icon;
+            document.getElementById('event-badge').textContent = badge;
+            document.getElementById('event-title').textContent = title;
+            document.getElementById('event-desc').innerHTML = desc;
+
+            const btnContainer = document.getElementById('event-buttons');
+            btnContainer.innerHTML = '';
+            buttons.forEach(b => {
+                const btn = document.createElement('button');
+                btn.className = `w-full py-3 px-4 rounded-xl text-sm transition ${b.style}`;
+                btn.textContent = b.text;
+                btn.onclick = b.action;
+                btnContainer.appendChild(btn);
+            });
+
+            document.getElementById('event-modal').style.display = 'flex';
+        }
+
+        function closeEventModal() {
+            document.getElementById('event-modal').style.display = 'none';
+        }
+
+        window.onload = () => {
+            initLobby();
+        };
+    </script>
+</body>
+</html>
